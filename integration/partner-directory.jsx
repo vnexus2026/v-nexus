@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { CreatorCard, PageHeading } from '../nexus/Directory.jsx';
 
 function PartnerDirectory({ rows, uid }) {
+  const embedded=window.parent!==window && new URLSearchParams(location.search).get('embed')==='1';
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);
   const dialog = useRef(null);
@@ -23,9 +24,20 @@ function PartnerDirectory({ rows, uid }) {
       entry.current = id;
       setSelected(id);
     };
+    const reset = () => { entry.current=null;setSelected(null); };
+    const onMessage = event => {
+      if (embedded && event.origin===location.origin && event.source===window.parent &&
+          event.data?.type==='vn-beta-card-clear') reset();
+    };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, [session]);
+    window.addEventListener('vn-beta-route-away', reset);
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('vn-beta-route-away',reset);
+      window.removeEventListener('message',onMessage);
+    };
+  }, [session,embedded]);
   useEffect(() => {
     const el = dialog.current;
     if (!el || !card) {
@@ -46,12 +58,22 @@ function PartnerDirectory({ rows, uid }) {
     if (!uid || entry.current) return;
     trigger.current = event.currentTarget;
     entry.current = row.id;
-    const token = crypto.randomUUID();
-    historyCards.current.set(token,row.id);
-    window.history.pushState({ vnStagingPartner:{ session, card:token } }, '', window.location.href);
+    if(embedded) {
+      window.parent.postMessage({type:'vn-beta-card-open'},location.origin);
+    } else {
+      const token = crypto.randomUUID();
+      historyCards.current.set(token,row.id);
+      window.history.pushState({ vnStagingPartner:{ session, card:token } }, '', window.location.href);
+    }
     setSelected(row.id);
   };
   const close = () => {
+    if(embedded){
+      entry.current=null;
+      setSelected(null);
+      window.parent.postMessage({type:'vn-beta-card-close'},location.origin);
+      return;
+    }
     const marker = window.history.state?.vnStagingPartner;
     if (entry.current && marker?.session === session && historyCards.current.get(marker.card) === selected) {
       entry.current = null;

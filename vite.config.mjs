@@ -74,16 +74,17 @@ export default defineConfig(({ mode }) => {
     throw new Error('V-Nexus mock-only preview must not be deployed to Production.');
   }
   const isolated = true;
+  const fullBeta = mode === "full-beta";
   return {
     appType: 'spa',
-    define: isolated ? { 'import.meta.env.MODE': JSON.stringify('sandbox') } : {},
+    define: isolated ? { 'import.meta.env.MODE': JSON.stringify('sandbox'), __VN_FULL_BETA__:JSON.stringify(fullBeta) } : {},
     base: './',
     publicDir: isolated ? 'sandbox/public' : false,
     build: {
-      outDir: mode === 'sandbox' ? 'dist-demo' : 'dist',
+      outDir: fullBeta ? 'dist-full-beta' : mode === 'sandbox' ? 'dist-demo' : 'dist',
       emptyOutDir: true,
       sourcemap: false,
     },
-    plugins: [isolated ? isolatedPreview(staticDirs) : copyStaticPublishFiles()],
+    plugins: [isolated ? isolatedPreview(staticDirs,{fullBeta}) : copyStaticPublishFiles()],
   };
 });

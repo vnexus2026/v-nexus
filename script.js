@@ -4560,6 +4560,7 @@ const ChatListContent = ({ currentUser, vtubers, onOpenChat, onDeleteChat, allCh
                     React.createElement("i", { className: "fa-solid fa-trash-can text-sm" })))));
     })));
 };
+import { FullBetaFrame, FullBetaStatus, fullBetaRoute } from './sandbox/full-beta.jsx';
 function App() {
     const getInitialView = () => {
         const hash = window.location.hash.replace("#", "");
@@ -7943,6 +7944,7 @@ function App() {
         return { user, isVerifiedUser, isAdmin, showToast, realVtubers, onlineUsers };
     }, [user, isVerifiedUser, isAdmin, showToast, realVtubers, onlineUsers]);
     const viewCard = v => {
+        if (__VN_FULL_BETA__ && currentView==="home") { navigate("grid"); return; }
         if (!v?.id || !isVisible(v,user)) return;
         markStatusStoryViewed(v);
         if (currentView === "grid" && window.location.hash === "#grid") {
@@ -7963,6 +7965,7 @@ function App() {
         navigate("profile/"+v.id, false, fromPartners);
     };
     const startSquad = () => {
+        if (__VN_FULL_BETA__) { navigate("bulletin"); return; }
         if (currentView !== "bulletin") goToBulletin();
         setNewBulletin(newRoom());
         setIsBulletinFormOpen(true);
@@ -7984,10 +7987,11 @@ function App() {
                 toastMsg)),
             React.createElement(Header, {
                 user, isAdmin, isVerifiedUser, view: currentView, navigate, showToast,
-                login: handleLogin, other: handleLoginOther, logout: handleLogout,
+                login: __VN_FULL_BETA__ ? async()=>{navigate("grid");return true;} : handleLogin,
+                other: __VN_FULL_BETA__ ? ()=>navigate("grid") : handleLoginOther, logout: handleLogout,
                 updates: () => setIsUpdatesModalOpen(true), rules: () => setIsRulesModalOpen(true),
                 tips: () => setIsTipsModalOpen(true), clearBell: () => setIsNotifOpen(false),
-                chat: () => setIsChatListOpen(true), invite: handleOpenCollabModal,
+                chat: __VN_FULL_BETA__ ? ()=>navigate("inbox") : () => setIsChatListOpen(true), invite: handleOpenCollabModal,
                 profiles: realVtubers.filter(v => isVisible(v, null)),
                 openCard: viewCard,
                 adminCount: pendingVtubersCount + realArticles.filter(a => a.status === "pending").length,
@@ -8034,7 +8038,9 @@ function App() {
                                                 " ",
                                                 React.createElement("i", { className: "fa-solid fa-arrow-right ml-1" })))))),
             }),
-            React.createElement("main", { className: `vnexus-route-main vnexus-view-${currentView} flex-1 pb-10`, "data-vnexus-view": currentView },
+            __VN_FULL_BETA__ && React.createElement(FullBetaStatus,{view:currentView,navigate}),
+            React.createElement("main", { className: `vnexus-route-main vnexus-view-${currentView} flex-1 pb-10`, "data-vnexus-view": currentView, "data-vn-live-route": __VN_FULL_BETA__ && fullBetaRoute(currentView) ? "true" : undefined },
+                __VN_FULL_BETA__ && React.createElement(FullBetaFrame,{view:currentView}),
                 present && React.createElement(CardDrawer,{v:present,user,schedule:formatSchedule(present),online:onlineUsers.has(present.id),
                     history:[...displayBulletins.filter(b=>b.userId===present.id), ...displayCollabs.filter(c=>c.userId===present.id)]
                         .sort((a,b)=>b.createdAt-a.createdAt).slice(0,5),

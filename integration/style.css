@@ -76,3 +76,6 @@
 .beta-content #dm-conversation{border-left:2px solid #75e8c5;padding-left:.85rem;margin-top:1rem}
 #beta-needs-login{margin-top:1rem;padding:1rem;background:#18233b;border-radius:.4rem}
 @media(max-width:560px){.beta-nav{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.beta-nav a{padding:.55rem .25rem;text-align:center;font-size:.85rem}}
+
+.embedded-beta .beta-header,.embedded-beta .beta-diagnostics{display:none}
+.embedded-beta .beta-account,.embedded-beta .beta-content{width:min(100% - 1.5rem,68rem)}

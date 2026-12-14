@@ -15,6 +15,8 @@ export function mountBetaNavigation() {
   const pages=[...document.querySelectorAll('[data-beta-page]')];
   const links=[...document.querySelectorAll('[data-beta-link]')];
   const gate=document.getElementById('beta-needs-login');
+  const embedded=window.parent!==window && new URLSearchParams(location.search).get('embed')==='1';
+  if(embedded)document.documentElement.classList.add('embedded-beta');
   let signed=false, previous=null;
   function paint() {
     const route=readRoute();
@@ -36,6 +38,14 @@ export function mountBetaNavigation() {
     </section>
   </>);
   window.addEventListener('hashchange',paint);
+  if(embedded) window.addEventListener('message',event=>{
+    if(event.origin!==location.origin||event.source!==window.parent||
+       event.data?.type!=='vn-beta-route'||!routes.has(event.data.route))return;
+    if(readRoute()===event.data.route) return;
+    window.dispatchEvent(new Event('vn-beta-route-away'));
+    history.replaceState(null,'','#'+event.data.route);
+    paint();
+  });
   paint();
   return value=>{signed=value;paint();};
 }
