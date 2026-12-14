@@ -11,7 +11,8 @@ export default defineConfig(({ mode }) => {
   const stage = mode === 'staging' ? stageTarget(loadEnv(mode, root, 'VITE_VNEXUS_STAGING_')) : null;
   return {
     root, base:'/', publicDir:false, envPrefix:'VNEXUS_NOT_EXPOSED_',
-    define:{ __VN_INTEGRATION_STAGE__:JSON.stringify(stage) },
+    // Shared navigation uses the standalone test harness's own button handlers.
+    define:{ __VN_INTEGRATION_STAGE__:JSON.stringify(stage), __VN_NATIVE_BETA__:'false' },
     build:{outDir:'../dist-integration',emptyOutDir:true,sourcemap:false},
     server:{host:'127.0.0.1',port:4181,strictPort:true},
   };
