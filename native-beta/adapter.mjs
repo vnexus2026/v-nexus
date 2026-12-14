@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, GoogleAuthProvider, getAuth, inMemoryPersistence, onAuthStateChanged,
   setPersistence, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, doc, getDocFromServer, getDocsFromServer,
+import { collection, connectFirestoreEmulator, getDocsFromServer,
   getFirestore, limit, query } from 'firebase/firestore';
 import { emulatorTarget } from '../integration/target.mjs';
 
@@ -23,8 +23,6 @@ export async function connectDirectory(publish) {
     if(!user){publish({who:null,cards:null,error:null});return;}
     publish({who:{uid:'staging-'+user.uid,displayName:'測試帳號'},cards:[],error:null});
     try{
-      const allowed=await getDocFromServer(doc(db,'integrationTesters',user.uid));
-      if(!allowed.exists())throw Object.assign(new Error('not allowlisted'),{code:'permission-denied'});
       const response=await getDocsFromServer(query(collection(db,'stagingVtuberCards'),limit(20)));
       if(epoch!==revision||auth.currentUser?.uid!==user.uid)return;
       const cards=response.docs.flatMap(s=>{
