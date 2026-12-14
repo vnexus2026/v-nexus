@@ -1,0 +1,147 @@
+@font-face{font-family:Inter;src:url(./fonts/inter.woff2);font-weight:100 900;font-display:swap}
+@font-face{font-family:Rajdhani;src:url(./fonts/rajdhani.woff2);font-weight:700;font-display:swap}
+@font-face{font-family:JetBrains;src:url(./fonts/jetbrainsmono.woff2);font-weight:100 800;font-display:swap}
+@font-face{font-family:TC;src:url(./fonts/tc.woff2);font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--nx-font:Inter,TC,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--head:Rajdhani,TC,"Noto Sans TC",sans-serif;--mono:JetBrains,TC,monospace;--ns-height:64px;--ink:#0d0f14;--panel:#151922;--raised:#1e2430;--edge:#262d3b;--fg:#eceef2;--dim:#94a0b4;--mint:#00e5b0;--red:#d12035;--pink:#ff6b78;--amber:#ffb95f;--cut:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);--wide:min(90%,1280px);scroll-padding-top:80px}
+body,#root,body #root :is(button,textarea,input,select),body .vnexus-commission-page,body .vnexus-commission-page *:not(i){font-family:var(--nx-font)!important;font-feature-settings:normal}
+html body,body #root,.vnexus-app-shell{background:var(--ink)!important;color:var(--fg);line-height:1.5}
+.vnexus-app-shell{min-height:100dvh}
+#root .vnexus-toast-message{width:max-content;max-width:94vw;overflow-wrap:anywhere;font-size:14px;z-index:12000;text-align:center;pointer-events:none;border-radius:3px;background:var(--raised);border-color:var(--mint)}
+#root .vnexus-route-main{min-width:0}
+#root .vnexus-view-admin{padding:0}
+#root .vnexus-view-admin~.ns-chat:not(:has(.absolute.bottom-16)),#root .vnexus-view-admin~footer{display:none}
+#root .vnexus-view-admin~.ns-chat{z-index:110}
+#root .ns-chat>button{width:46px;height:46px;background:var(--mint);color:var(--ink);border:0;border-radius:0;clip-path:var(--cut)}
+.ns-chat>button .fa-message{font-size:20px;color:var(--ink)}
+.nx-wide{width:var(--wide);margin-inline:auto}
+#root .nx-num{font-family:var(--mono)!important;font-variant-numeric:tabular-nums}
+.clip-cut{clip-path:var(--cut)}
+#root .nx-btn,#root .sq-action>button:first-child,.nx-drawer .nx-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:none;border:0;font-size:14px;font-weight:750;line-height:1.25;min-height:43px;white-space:nowrap;padding:10px 21px;background:var(--raised);border-radius:0;clip-path:var(--cut);cursor:pointer;color:white;transition:filter .18s,background-color .18s}
+#root .nx-btn.wire{background:#141b26b8;position:relative}
+#root .nx-btn.wire:before{content:'';position:absolute;inset:0;pointer-events:none;background:#8498b27d;clip-path:polygon(0 10px,10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px,1px 10px,1px calc(100% - 1px),calc(100% - 10px) calc(100% - 1px),calc(100% - 1px) calc(100% - 10px),calc(100% - 1px) 1px,10px 1px,1px 10px)}
+#root .nx-btn.red{background:var(--red);color:white}
+#root .nx-btn.mint,#root .sq-action>button:first-child{background:var(--mint);color:#061a14}
+#root .nx-btn svg{width:18px;height:18px;stroke-width:2.2;flex-shrink:0}
+#root :is(.nx-btn,.sq-action>button):hover{filter:brightness(1.18)}
+#root .nx-btn.wire:hover{background:var(--raised)}
+#root button:disabled{cursor:not-allowed;opacity:.58}
+#root :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+#root :is(.nx-btn,.sq-slot):focus-visible{outline-offset:-5px;outline-color:currentColor}
+.nx-actions,.nx-head,.nx-link,.nx-cap,.nx-head h2,.nx-pagehead{display:flex;align-items:center;gap:12px}
+.nx-actions{flex-wrap:wrap}
+.nx-head,.nx-pagehead{justify-content:space-between}
+.nx-head{margin-bottom:18px}
+.nx-head h2{font:800 23px/1.35 var(--head);letter-spacing:.02em}
+.nx-head h2 svg{color:var(--mint);stroke-width:2.1;width:23px}
+.nx-head h2 .nx-num{font-size:15px;color:var(--mint)}
+.nx-head .nx-link{margin-left:auto}
+.nx-link{font-size:13px;line-height:1.6;font-weight:550;color:var(--dim);gap:7px;white-space:nowrap}
+.nx-link svg{color:var(--mint);width:16px}
+.nx-link:hover,.nx-foot button:hover,.nx-locked svg{color:var(--mint)}
+.nx-cap{font:700 15px/1.2 var(--head);letter-spacing:.15em;color:var(--mint)}
+.nx-cap>i{height:13px;width:15px;background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 6px);transform:skewX(-21deg);margin-left:2px}
+.nx-pagehead{margin:39px 0 29px;align-items:end}
+.nx-pagehead h1,.sq-banner h1{font:900 39px/1.3 var(--head);letter-spacing:.015em;margin-top:8px}
+.nx-tabs{display:flex;align-items:stretch;gap:25px;overflow:auto;scrollbar-width:none}
+.nx-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:14px;color:var(--dim);font-weight:650;white-space:nowrap;padding:13px 0;border:0;border-bottom:2px solid transparent}
+.nx-tabs button:hover{color:white}
+.nx-tabs button[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+.nx-empty{display:flex;align-items:center;justify-content:center;gap:6px;min-height:130px;min-width:100%;background:var(--panel);color:var(--dim);font-size:15px}
+.ns-top{position:sticky;z-index:47;top:0;background:var(--ink);color:var(--fg);border-bottom:1px solid var(--edge);font-size:14px;font-weight:600;height:var(--ns-height)}
+.ns-wrap,.ns-desktop,.ns-buttons,.ns-top button,.ns-name,.ns-head,.ns-head button,.ns-results>div,.ns-results button,.ns-sheet label,.ns-heart{display:flex;align-items:center}
+.ns-top button,.ns-sheet button,.ns-heart{border:0;cursor:pointer;justify-content:center;gap:7px;transition:background-color .16s,color .16s;border-radius:0;line-height:1.45}
+.ns-top .lucide,.ns-sheet .lucide,.ns-heart .lucide{flex:none;stroke-width:1.9}
+.ns-wrap{height:100%;gap:clamp(24px,3.1vw,55px);width:var(--wide);margin:0 auto;position:relative}
+#root button.ns-brand{font:700 28px/1 var(--head)!important;letter-spacing:.012em;gap:8px;white-space:nowrap;color:white}
+.ns-brand img{width:37px;height:34px}
+.ns-desktop{flex:1;gap:clamp(15px,1.96vw,36px);height:100%}
+.ns-desktop button{color:var(--dim);font-size:14px;white-space:nowrap;height:100%;position:relative}
+.ns-desktop button:hover,.ns-top .ns-front:hover,.ns-ico:hover,.ns-top .ns-login:hover{color:white}
+.ns-desktop button[aria-current]{color:var(--pink)}
+.ns-desktop button[aria-current]:after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--pink)}
+.ns-desktop svg,.ns-top .ns-hamb{display:none}
+.ns-buttons{gap:14px;margin-left:auto}
+.ns-top .ns-mode{font-size:12px;color:#a1acbc;gap:4px;white-space:nowrap}
+.ns-top .ns-mode:hover{color:var(--mint)}
+.ns-top .ns-ico,.ns-top .ns-bell>div>button{width:29px;height:36px;color:#c7cfdc;padding:0}
+.ns-bell .relative>button>span{top:0;right:0}
+.ns-bell .relative>div{max-height:calc(100dvh - 100px);overflow:auto;box-shadow:0 20px 50px #0006}
+.ns-top .ns-login{color:#d8dee7;gap:4px;font-size:14px;white-space:nowrap}
+#root .ns-top .ns-create{padding:7px 16px;min-height:36px;font-size:13px}
+#root .ns-create svg{width:16px;height:16px}
+.ns-account{color:var(--dim);font-size:14px}
+.ns-avatar{background:var(--raised);width:34px;height:34px;display:inline-grid;place-items:center;overflow:hidden;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.ns-avatar img{object-fit:cover;width:100%;height:100%}
+
+.ns-menu,.ns-sheet{background:var(--panel);border:1px solid var(--edge);border-radius:3px;box-shadow:0 16px 48px #0506109e;color:#ecebff;font-size:14px;font-weight:560}
+.ns-menu{position:absolute;right:0;top:calc(100% + 8px);padding:8px;width:240px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 92px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ns-menu-roles{width:275px}
+.ns-menu-more{right:0}
+.ns-menu button{justify-content:flex-start;text-align:left;gap:12px;width:100%;min-height:42px;padding:9px 13px}
+.ns-menu button svg,.ns-name small{color:var(--mint)}
+.ns-menu button:hover,.ns-results button:hover,.ns-menu button.ns-chosen{background:var(--raised)}
+.ns-menu button.ns-chosen:after{content:'✓';margin-left:auto;color:var(--mint)}
+.ns-menu button b{margin-left:auto;padding:2px 6px;font-size:11px;border-radius:3px;background:#ad86ff23;color:var(--mint)}
+.ns-menu hr{border-color:#323349;margin:6px}
+.ns-name,.ns-head{justify-content:space-between}
+.ns-name{padding:10px 13px 11px;font-weight:720;color:white}
+.ns-menu p{font-size:12px;line-height:1.8;padding:0 13px 10px;color:#b7bad1}
+.ns-sheet{position:fixed;inset:0;max-width:none;width:min(460px,94vw);height:fit-content;max-height:88dvh;margin:auto;padding:20px;overflow:auto}
+.ns-sheet::backdrop{background:#07081aca;backdrop-filter:blur(5px)}
+body:has(dialog[open]){overflow:hidden}
+.ns-head{font-size:19px;font-weight:720;padding:0 3px;margin-bottom:14px}
+.ns-head button,.ns-results>div>button:last-child{width:36px;height:36px;flex:none}
+.ns-sheet label{gap:10px;padding:12px;background:#101120;border:1px solid #363750;border-radius:3px;color:var(--mint)}
+.ns-sheet input{color:white;outline:none;background:none;border:0;width:100%;font-size:16px;padding:0}
+.ns-sheet .ns-results{max-height:55dvh;overflow:auto;overscroll-behavior:contain;margin-top:10px;scrollbar-width:thin}
+.ns-results>div{gap:5px}.ns-results>div>button:first-child{flex:1;min-width:0;text-align:left;justify-content:flex-start;padding:9px;gap:12px}
+.ns-results img{width:40px;height:40px;object-fit:cover;border-radius:50%}
+.ns-results span{min-width:0}
+.ns-results strong,.ns-results small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.ns-results small{color:#b2b6ce;font-size:12px;margin-top:3px}
+.ns-results p{color:#c5c6dd;padding:25px;text-align:center}
+.vnexus-vtuber-card-banner .ns-heart{position:absolute;z-index:5;right:12px;top:12px;background:#0a0b1c99;color:white;backdrop-filter:blur(10px);width:34px;height:34px;border-radius:50%}
+.ns-heart[aria-pressed=true]{color:#ff82ba}
+.ns-save-draft{color:var(--mint);font-weight:650;margin-bottom:10px;display:block;margin-left:auto;font-size:14px}
+.ns-staff{background:var(--ink)}
+.ns-staff .ns-wrap{width:100%;padding:0 30px;gap:17px}
+.ns-title{font-size:15px;letter-spacing:.05em;padding-left:17px;border-left:1px solid #37394e;color:#e1e2f0}
+.ns-staff .ns-menu{right:24px}
+.ns-staff .ns-front{font-size:13px;color:#c1c3d7;position:absolute;right:222px;gap:4px}
+.ns-staff .ns-mode{margin-right:112px}
+.ns-staff .ns-buttons{gap:23px}
+.ns-staff .ns-avatar{border:1px solid #624a99;box-shadow:none}
+.ns-admin-name{color:#f0efff}
+.ns-locked{text-align:center;margin:70px auto;color:#cfc5ff}
+.ns-locked svg{margin:0 auto 12px}
+.ns-locked button{margin:16px auto;padding:8px 21px;background:var(--red);color:white;border-radius:3px}
+
+#root .vnexus-app-shell>footer{background:var(--ink);border-color:var(--edge);color:#8995a9;font-size:12px}
+.nx-foot{display:flex;align-items:center;gap:18px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;font-size:13px;color:#b8c4d4}
+#root .nx-foot button:first-child{font:700 20px var(--head)!important;color:white}
+#root .ns-staff .ns-front{position:static;margin-left:auto}
+#root .ns-staff .ns-mode{margin-right:0}
+#root .ns-staff .ns-buttons{margin:0;gap:18px}
+@media(max-width:1240px){:root{--wide:93%}.ns-wrap{gap:24px}.ns-buttons{gap:10px}.ns-desktop{gap:18px}.ns-desktop button{font-size:13px}.ns-account>.lucide{display:none}}
+@media(max-width:1110px){.ns-wrap{gap:18px}.ns-desktop{gap:15px}#root .ns-top .ns-create{display:none}.ns-buttons{gap:14px}}
+@media(max-width:972px){.ns-desktop{display:none}.ns-top .ns-hamb{display:flex;order:4;padding-left:4px}.ns-top .ns-hamb svg{width:24px}.ns-buttons{gap:18px}#root .ns-top .ns-create{display:flex}}
+@media(max-width:767px){:root{--wide:calc(100% - 36px);--ns-height:58px}
+ #root button.ns-brand{font-size:24px!important;gap:6px}.ns-brand img{width:31px;height:29px}
+ .ns-title,.ns-admin-name,.ns-login span,#root .ns-top .ns-create{display:none}
+ .ns-top .ns-ico,.ns-top .ns-bell>div>button{width:24px}.ns-top .ns-ico svg{width:18px}
+ .ns-staff .ns-wrap{padding:0 15px;gap:12px}.ns-staff .ns-menu{right:10px}
+ .ns-top .ns-bell>div>button{font-size:17px}.ns-top .ns-avatar{width:29px;height:29px}
+ .ns-buttons,#root .ns-staff .ns-buttons{gap:11px}.ns-wrap{gap:8px}
+ .ns-menu{width:min(320px,95vw);max-height:calc(100dvh - 90px)}
+ .ns-menu-more{width:100%;overflow-y:auto}.ns-short{display:grid;grid-template-columns:1fr 1fr;background:var(--raised)}
+ .ns-short hr{display:none}.ns-menu button{padding:8px 10px;gap:8px}
+ #root .ns-chat{bottom:18px!important;right:14px}#root .ns-chat>button{width:41px;height:41px}
+ .nx-pagehead{margin:23px 0 20px;flex-wrap:wrap;gap:15px}
+ .nx-pagehead h1,.sq-banner h1{font-size:30px;margin-top:5px}
+ .nx-head h2{font-size:19px;gap:8px}.nx-head{gap:9px;margin-bottom:12px}
+ .nx-cap{font-size:13px}.nx-link{font-size:12px}.nx-tabs{gap:20px}.nx-tabs button{font-size:13px}
+ #root .nx-btn{font-size:13px;padding:10px 15px;min-height:40px;gap:7px}.nx-actions{gap:9px}
+ .nx-foot{gap:12px}.nx-foot button:first-child{width:100%}
+}
+@media(max-width:450px){#root .ns-staff .ns-account,.ns-top .ns-front svg{display:none}.ns-top .ns-front{font-size:12px}}
+@media(max-width:379px){:root{--wide:calc(100% - 26px)}.ns-buttons,#root .ns-staff .ns-buttons{gap:8px}#root button.ns-brand{font-size:21px!important}.ns-brand img{width:27px}.ns-top .ns-mode{font-size:11px}.ns-top .ns-mode svg{display:none}}

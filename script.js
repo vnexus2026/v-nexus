@@ -1,3 +1,10 @@
+import { SquadRow, BoardHead, SquadForm, newRoom, sceneFor } from './nexus/Squad.jsx';
+import { cardCode, byGame, byPeriod, PartnerHead, CreatorCard, CardDrawer, StoryHeader, Remaining, Guide, ProfilePreview, Bounty, CommissionHead, EditorHeader, PageHeading } from './nexus/Directory.jsx';
+import { HeroHome } from './nexus/Home.jsx';
+import "./nexus/theme.css";
+import { AdminShell } from './nexus/Admin.jsx';
+import { Header, Favorite } from './nexus/Header.jsx';
+import { setLocalOwner, draftFor, saveDraft } from './nexus/favorites.js';
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -20,15 +27,7 @@ const AppContext = createContext(null);
 // 背景 #0F111A / #11131C，卡片 #181B25，hover #1D2130，分隔線 #2A2F3D
 // 主紫 #8B5CF6；資訊藍 #38BDF8；成功綠 #22C55E；警示黃 #F59E0B；危險紅 #EF4444
 // 紫色只用於品牌與主要 CTA；藍/綠/黃/紅依資訊、成功、提醒、危險語意使用。
-const firebaseConfig = {
-    apiKey: "AIzaSyD_JJZUcT56VkHFH0ykBRJQ_nFLK_4p7kY",
-    authDomain: "v-nexus.firebaseapp.com",
-    projectId: "v-nexus",
-    storageBucket: "v-nexus.firebasestorage.app",
-    messagingSenderId: "824125737901",
-    appId: "1:824125737901:web:93a4f21b56ab00dfaaaf24",
-    measurementId: "G-80P1WEWY5Y" // 🌟 新增：請換成你在後台拿到的真實 ID
-};
+const firebaseConfig = { projectId: "demo-vnexus" };
 const app = initializeApp(firebaseConfig);
 // ✅ App Check 必須盡量在 Auth / Firestore / Storage / Functions 初始化前啟動。
 // ✅ v10 本地測試模式：正式站仍使用 reCAPTCHA App Check；localhost / 127.0.0.1 / *.local 會改用 Firebase App Check Debug Token。
@@ -92,7 +91,7 @@ const isLocalAppCheckDebug = setupLocalAppCheckDebugToken();
 let appCheck = null;
 try {
     appCheck = initializeAppCheck(app, {
-        provider: new ReCaptchaV3Provider("6LdINZksAAAAAF5FtNfKOOsDPaHQue3SmuAVqR4M"),
+        provider: new ReCaptchaV3Provider("demo-only"),
         isTokenAutoRefreshEnabled: true,
     });
     console.info(isLocalAppCheckDebug ? "✅ App Check 已初始化（本地 Debug Token 模式）" : "✅ App Check 已初始化（正式 reCAPTCHA 模式）");
@@ -1173,6 +1172,7 @@ const StatusCommentsBox = ({ storyOwner, currentUser, myProfile, isAdmin, isVeri
             React.createElement("button", { type: "submit", disabled: !input.trim() || submitting, className: `h-10 px-3 rounded-full text-xs font-bold transition-colors flex-shrink-0 ${input.trim() && !submitting ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0F111A]' : 'bg-[#1D2130] text-[#64748B] cursor-not-allowed'}` }, "\u9001\u51FA"))) : (React.createElement("p", { className: "text-[11px] text-[#64748B]" }, "\u9700\u767B\u5165\u4E26\u901A\u904E\u540D\u7247\u8A8D\u8B49\u5F8C\u624D\u80FD\u7559\u8A00\u3002"))));
 };
 const PREDEFINED_COLLABS = [
+    "FPS 競技", "派對合作", "歌回接力", "大型企劃",
     "APEX",
     "瓦羅蘭",
     "LOL",
@@ -1259,6 +1259,7 @@ const ArticlesPage = ({ articles, onPublish, onDelete, onIncrementView }) => {
                     React.createElement("i", { className: "fa-solid fa-pen-nib mr-1" }),
                     " \u5BEB\u6587\u7AE0"))),
         activeTab === 'list' && (React.createElement("div", { className: "space-y-6" },
+            React.createElement(Guide, null),
             React.createElement("div", { className: "flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4" },
                 React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-2 custom-scrollbar flex-1 w-full sm:w-auto" },
                     React.createElement("button", { onClick: () => setFilterCategory('All'), className: `px-4 py-1.5 rounded-full text-sm font-bold whitespace-nowrap transition-colors ${filterCategory === 'All' ? 'bg-[#38BDF8] text-[#0F111A]' : 'bg-[#181B25] text-[#94A3B8] hover:bg-[#1D2130]'}` }, "\u5168\u90E8"),
@@ -1900,132 +1901,15 @@ const CollabCard = React.memo(({ c, isLive, isAdmin, user, onDeleteCollab, vtube
         // 發起人資料改變時才重繪
         prevProps.vtuber?.id === nextProps.vtuber?.id);
 });
-const VTuberCard = React.memo(({ v, onSelect, onDislike }) => {
+const VTuberCard = ({v, onSelect, invite}) => {
     const { user, realVtubers, onlineUsers } = useContext(AppContext);
-    const myProfile = user ? realVtubers.find((item) => item.id === user.uid) : null;
-    const compatibilityScore = user && v.id !== user.uid ? calculateCompatibility(myProfile, v) : null;
-    const compatibilityReason = user && v.id !== user.uid ? buildCompatibilityInsight(myProfile, v) : "";
-    const isLiveMsg = v.statusMessage && v.statusMessage.includes('🔴');
-    const expireLimit = isLiveMsg ? 3 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
-    const isStatusValid = v.statusMessage &&
-        v.statusMessageUpdatedAt &&
-        Date.now() - v.statusMessageUpdatedAt < expireLimit;
-    const isLive = isStatusValid && isLiveMsg;
-    const isOnline = onlineUsers?.has(v.id);
-    const profileTags = Array.from(new Set([
-        ...(Array.isArray(v.collabTypes) ? v.collabTypes : []),
-        ...(Array.isArray(v.tags) ? v.tags : []),
-    ].filter(Boolean))).slice(0, 3);
-    const statusMeta = (() => {
-        if (isLive) {
-            return {
-                label: '直播中',
-                cls: 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/30',
-                dot: 'bg-[#EF4444]',
-            };
-        }
-        if (!v.isVerified) {
-            return {
-                label: '待審核',
-                cls: 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/30',
-                dot: 'bg-[#F59E0B]',
-            };
-        }
-        if (v.activityStatus === 'sleep') {
-            return {
-                label: '暫時休息',
-                cls: 'bg-[#94A3B8]/10 text-[#CBD5E1] border-[#94A3B8]/30',
-                dot: 'bg-[#94A3B8]',
-            };
-        }
-        if (v.activityStatus === 'graduated') {
-            return {
-                label: '已畢業',
-                cls: 'bg-[#64748B]/10 text-[#94A3B8] border-[#64748B]/30',
-                dot: 'bg-[#64748B]',
-            };
-        }
-        if (v.activityStatus === 'creator') {
-            return {
-                label: '繪師 / 建模師 / 剪輯師',
-                cls: 'bg-[#38BDF8]/10 text-[#38BDF8] border-[#38BDF8]/30',
-                dot: 'bg-[#38BDF8]',
-            };
-        }
-        if (isOnline) {
-            return {
-                label: '開放聯動',
-                cls: 'bg-[#22C55E]/10 text-[#22C55E] border-[#22C55E]/30',
-                dot: 'bg-[#22C55E]',
-            };
-        }
-        return {
-            label: '開放聯動',
-            cls: 'bg-[#22C55E]/10 text-[#22C55E] border-[#22C55E]/25',
-            dot: 'bg-[#22C55E]',
-        };
-    })();
-    const isStoryStatus = Boolean(isStatusValid && !isLive && v.statusMessage);
-    const introText = (isStoryStatus && v.statusMessage) ||
-        v.description ||
-        '這位創作者還沒有填寫自我介紹。';
-    const platformLabel = v.mainPlatform || (v.twitchUrl ? 'Twitch' : 'YouTube');
-    return (React.createElement("article", { onClick: onSelect, className: "vnexus-vtuber-card group h-full bg-[#181B25] hover:bg-[#1D2130] border border-[#2A2F3D] hover:border-[#8B5CF6]/40 rounded-2xl overflow-hidden cursor-pointer transition-colors flex flex-col" },
-        React.createElement("div", { className: "vnexus-vtuber-card-banner h-20 relative overflow-hidden bg-[#11131C] border-b border-[#2A2F3D]" },
-            React.createElement(LazyImage, { src: sanitizeUrl(v.banner), containerCls: "absolute inset-0 w-full h-full", imgCls: "opacity-45 group-hover:opacity-55 transition-opacity", alt: `${v.name || 'VTuber'} 橫幅` }),
-            React.createElement("div", { className: "absolute inset-0 bg-[#0F111A]/35" })),
-        React.createElement("div", { className: "vnexus-vtuber-card-body p-4 flex-1 flex flex-col" },
-            React.createElement("div", { className: "flex items-start gap-3 -mt-10 mb-3 relative z-10" },
-                React.createElement(LazyImage, { src: sanitizeUrl(v.avatar), containerCls: "w-16 h-16 rounded-2xl border border-[#2A2F3D] bg-[#11131C] flex-shrink-0", imgCls: "rounded-2xl", alt: `${v.name || 'VTuber'} 頭像` }),
-                React.createElement("div", { className: "min-w-0 flex-1 pt-8" },
-                    React.createElement("div", { className: "flex items-center gap-1.5 min-w-0" },
-                        React.createElement("h3", { className: "font-bold text-[#F8FAFC] truncate leading-tight" }, v.name || '未命名創作者'),
-                        v.isVerified && (React.createElement("i", { className: "fa-solid fa-circle-check text-[#38BDF8] text-xs flex-shrink-0", title: "\u5DF2\u8A8D\u8B49" }))),
-                    React.createElement("p", { className: "text-xs text-[#94A3B8] truncate mt-0.5" },
-                        v.agency || '個人勢',
-                        " \u00B7 ",
-                        platformLabel))),
-            React.createElement("div", { className: "flex items-center justify-between gap-3 mb-3" },
-                React.createElement("span", { className: `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold ${statusMeta.cls}` },
-                    React.createElement("span", { className: `w-1.5 h-1.5 rounded-full ${statusMeta.dot}` }),
-                    statusMeta.label),
-                v.zodiacSign && (React.createElement("span", { className: "text-xs text-[#94A3B8] flex-shrink-0" }, v.zodiacSign))),
-            isStoryStatus ? (React.createElement("div", { className: "mb-4 min-h-[2.5rem]" },
-                React.createElement("div", { className: "inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F59E0B] mb-1" },
-                    React.createElement("i", { className: "fa-solid fa-stopwatch" }),
-                    "\u9650\u6642\u52D5\u614B"),
-                React.createElement("p", { className: "text-sm text-[#F59E0B] leading-relaxed line-clamp-2" }, introText))) : (React.createElement("p", { className: "text-sm text-[#CBD5E1] leading-relaxed line-clamp-2 min-h-[2.5rem] mb-4" }, introText)),
-            React.createElement("div", { className: "flex flex-wrap gap-2 mb-4 min-h-[1.75rem]" }, profileTags.length > 0 ? (profileTags.map((tag) => (React.createElement("span", { key: tag, className: "px-2.5 py-1 rounded-full bg-[#11131C] border border-[#2A2F3D] text-[#94A3B8] text-xs" }, tag)))) : (React.createElement("span", { className: "px-2.5 py-1 rounded-full bg-[#11131C] border border-[#2A2F3D] text-[#64748B] text-xs" }, "\u5C1A\u672A\u8A2D\u5B9A\u6A19\u7C64"))),
-            Array.isArray(v.creatorRoles) && v.creatorRoles.length > 0 && (React.createElement("div", { className: "flex flex-wrap gap-1.5 mb-4 -mt-1" }, v.creatorRoles.slice(0, 2).map((role) => (React.createElement("span", { key: role, className: "px-2 py-0.5 rounded-full bg-[#38BDF8]/10 border border-[#38BDF8]/25 text-[#7DD3FC] text-[11px] font-bold" },
-                "\u4E5F\u63A5",
-                role === "繪師" ? "繪圖" : role === "剪輯師" ? "剪輯" : "建模"))))),
-            React.createElement("div", { className: "mt-auto pt-3 border-t border-[#2A2F3D] space-y-2" },
-                React.createElement("div", { className: "flex items-center gap-2 text-xs text-[#94A3B8] min-w-0" },
-                    React.createElement("i", { className: "fa-solid fa-clock text-[#8B5CF6] w-4 text-center flex-shrink-0" }),
-                    React.createElement("span", { className: "truncate" }, formatSchedule(v))),
-                React.createElement("div", { className: "flex items-center gap-2 text-xs text-[#94A3B8] min-w-0" },
-                    React.createElement("i", { className: `fa-brands fa-${platformLabel === 'Twitch' ? 'twitch' : 'youtube'} ${platformLabel === 'Twitch' ? 'text-[#8B5CF6]' : 'text-[#EF4444]'} w-4 text-center flex-shrink-0` }),
-                    React.createElement("span", { className: "truncate" },
-                        "\u4E3B\u8981\u5E73\u53F0\uFF1A",
-                        platformLabel)),
-                compatibilityScore !== null && (React.createElement("div", { className: "pt-2" },
-                    React.createElement("div", { className: "flex items-center justify-between gap-2 text-xs mb-1.5 min-w-0" },
-                        React.createElement("span", { className: "font-extrabold text-[#F472B6] flex items-center gap-1.5 flex-shrink-0" },
-                            React.createElement("i", { className: "fa-solid fa-heart" }),
-                            " ",
-                            compatibilityScore,
-                            "%"),
-                        compatibilityReason && (React.createElement("span", { className: "ml-auto max-w-[70%] text-right text-[11px] text-[#FBCFE8] bg-[#F472B6]/10 border border-[#F472B6]/20 rounded-full px-2.5 py-1 truncate min-w-0" }, compatibilityReason))),
-                    React.createElement("div", { className: "vnexus-compatibility-progress-track h-2 rounded-full bg-[#0F111A] border border-[#2A2F3D] overflow-hidden", "aria-label": `契合度 ${compatibilityScore}%` },
-                        React.createElement("div", { className: "vnexus-compatibility-progress-fill h-full rounded-full bg-gradient-to-r from-[#F472B6] to-[#EC4899]", style: { width: `${Math.max(8, Math.min(100, compatibilityScore))}%` } }))))))));
-}, (prevProps, nextProps) => {
-    return (prevProps.v.updatedAt === nextProps.v.updatedAt &&
-        prevProps.v.likes === nextProps.v.likes &&
-        prevProps.v.dislikes === nextProps.v.dislikes &&
-        prevProps.v.statusMessage === nextProps.v.statusMessage &&
-        prevProps.v.statusMessageUpdatedAt === nextProps.v.statusMessageUpdatedAt &&
-        prevProps.v.activityStatus === nextProps.v.activityStatus);
-});
+    const me = user && realVtubers.find(row=>row.id===user.uid);
+    const self = user?.uid===v.id;
+    const score = !self && hasVerifiedMemberAccess(me) ? calculateCompatibility(me, v) : null;
+    return React.createElement(CreatorCard, { v: {...v, compatibilityScore: score},
+        reason: score!==null ? buildCompatibilityInsight(me,v) : "", self, online: onlineUsers?.has(v.id),
+        schedule:formatSchedule(v),open:onSelect, invite });
+};
 const BulletinSkeleton = () => (React.createElement("div", { className: "bg-[#181B25]/40 border border-[#2A2F3D] rounded-2xl overflow-hidden flex flex-col shadow-sm" },
     React.createElement("div", { className: "w-full h-48 sm:h-56 bg-[#1D2130]/30" }),
     React.createElement("div", { className: "bg-[#0F111A]/60 p-5 border-b border-[#2A2F3D]/50 flex items-start gap-4" },
@@ -2047,7 +1931,7 @@ const BulletinSkeleton = () => (React.createElement("div", { className: "bg-[#18
                 React.createElement("div", { className: "w-6 h-6 rounded-full bg-[#1D2130]/50" }),
                 React.createElement("div", { className: "w-6 h-6 rounded-full bg-[#1D2130]/50 -ml-2" })),
             React.createElement("div", { className: "h-9 bg-[#8B5CF6]/20 rounded-xl w-24" })))));
-const BulletinCard = React.memo(({ b, user, isVerifiedUser, onNavigateProfile, onApply, onInvite, onDeleteBulletin, onEditBulletin, openModalId, onClearOpenModalId, currentView, onViewMore, }) => {
+const BulletinCard = React.memo(({ b, user, isVerifiedUser, onNavigateProfile, onApply, onInvite, onDeleteBulletin, onEditBulletin, openModalId, onClearOpenModalId, currentView, }) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const [showApplicants, setShowApplicants] = useState(false);
     const isAuthor = user?.uid === b.userId;
@@ -2076,24 +1960,12 @@ const BulletinCard = React.memo(({ b, user, isVerifiedUser, onNavigateProfile, o
                     event.stopPropagation();
                     onDeleteBulletin && onDeleteBulletin(b.id);
                 }, className: "bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#FCA5A5] border border-[#EF4444]/25 px-3 py-2 rounded-xl text-xs font-bold transition-colors" }, "刪除"))
-        : currentView === "home"
-            ? React.createElement("div", { className: "vnexus-home-bulletin-card-cta" },
-                React.createElement("button", { onClick: (event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        onApply(b.id, !hasApplied, b.userId);
-                    }, className: `vnexus-home-bulletin-primary-cta ${hasApplied ? "is-applied" : ""}` }, hasApplied ? "已送出意願" : "我有意願"),
-                React.createElement("button", { onClick: (event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        if (onViewMore)
-                            onViewMore(b);
-                    }, className: "vnexus-home-bulletin-secondary-cta" }, "看詳細"))
+
             : React.createElement("button", { onClick: (event) => {
                     event.preventDefault();
                     event.stopPropagation();
                     onApply(b.id, !hasApplied, b.userId);
-                }, className: `flex-shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${hasApplied ? "bg-[#1D2130] text-[#CBD5E1] hover:bg-[#2A2F3D]" : "bg-[#8B5CF6] text-white hover:bg-[#7C3AED]"}` }, hasApplied ? "收回意願" : "我想參加");
+                }, className: `flex-shrink-0 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${hasApplied ? "bg-[#1D2130] text-[#CBD5E1] hover:bg-[#2A2F3D]" : "bg-[#8B5CF6] text-white hover:bg-[#7C3AED]"}` }, hasApplied ? "收回意願" : currentView==="home" ? "加入隊伍" : "我想參加");
     const applicantsPortal = showApplicants && currentView !== "profile" && ReactDOM.createPortal(React.createElement("div", { className: "fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75", onClick: (event) => { event.stopPropagation(); setShowApplicants(false); } },
         React.createElement("div", { className: "bg-[#0F111A] border border-[#2A2F3D] rounded-2xl w-full max-w-md flex flex-col max-h-[80vh] shadow-sm cursor-default", onClick: (event) => event.stopPropagation() },
             React.createElement("div", { className: "sticky top-0 bg-[#0F111A] px-6 py-4 border-b border-[#2A2F3D] flex justify-between items-center z-10" },
@@ -2112,6 +1984,13 @@ const BulletinCard = React.memo(({ b, user, isVerifiedUser, onNavigateProfile, o
                 isAuthor && React.createElement("button", { onClick: (event) => { event.stopPropagation(); setShowApplicants(false); onInvite(a); }, className: "bg-[#8B5CF6] hover:bg-[#7C3AED] text-xs text-white px-4 py-2 rounded-lg shadow-sm transition-colors font-bold flex-shrink-0" }, "發送邀約")))) : (React.createElement("div", { className: "text-center py-8" },
                 React.createElement("p", { className: "text-[#F8FAFC] font-bold" }, "還沒有人表達意願"),
                 React.createElement("p", { className: "text-sm text-[#94A3B8] mt-1" }, "再等等，或把揪團內容寫得更具體一點。")))))), document.body);
+    if (currentView === 'home' || currentView === 'bulletin' || currentView === 'dashboard') {
+        return React.createElement(React.Fragment, null,
+            React.createElement(SquadRow,{b, home:currentView==="home", action:actionButtons,
+                author:isAuthor, applied:hasApplied, open:vt=>vt?.id && onNavigateProfile(vt,false),
+                applicants:()=>setShowApplicants(true), expanded:isExpanded, toggle:()=>setIsExpanded(x=>!x)}),
+            applicantsPortal);
+    }
     return (React.createElement(React.Fragment, null,
         React.createElement("div", { className: "h-full bg-[#181B25] border border-[#2A2F3D] rounded-2xl overflow-hidden flex flex-col hover:bg-[#1D2130] hover:border-white/10 transition-colors shadow-sm" },
             b.image ? (React.createElement("div", { className: "w-full h-40 sm:h-44 relative overflow-hidden flex-shrink-0 border-b border-[#2A2F3D] bg-[#0F111A]" },
@@ -2173,7 +2052,7 @@ const BulletinCard = React.memo(({ b, user, isVerifiedUser, onNavigateProfile, o
                         actionButtons)))),
         applicantsPortal));
 }, (prevProps, nextProps) => {
-    return (prevProps.b.id === nextProps.b.id &&
+    return (prevProps.b === nextProps.b &&
         prevProps.b.applicants?.length === nextProps.b.applicants?.length &&
         prevProps.b.applicantsData?.length === nextProps.b.applicantsData?.length &&
         prevProps.user?.uid === nextProps.user?.uid &&
@@ -2724,12 +2603,8 @@ const ProfileEditorForm = ({ form, updateForm, onSubmit, onCancel, isAdmin, show
         }
     };
     const editorSteps = [
-        { id: "basic", label: "基本資料", icon: "fa-id-card" },
-        { id: "platform", label: "直播平台", icon: "fa-satellite-dish" },
-        { id: "collab", label: "聯動偏好", icon: "fa-handshake-angle" },
-        { id: "schedule", label: "可聯動時間", icon: "fa-calendar-days" },
-        { id: "contact", label: "信箱與通知", icon: "fa-envelope" },
-        { id: "preview", label: "預覽", icon: "fa-eye" },
+        { id:"basic", label:"基本資料" }, { id:"platform", label:"直播與聯動" },
+        { id:"schedule", label:"時段與驗證" }, { id:"preview", label:"預覽送審" }
     ];
     const [activeStep, setActiveStep] = useState(0);
     const currentStepId = editorSteps[activeStep]?.id || "basic";
@@ -2766,23 +2641,7 @@ const ProfileEditorForm = ({ form, updateForm, onSubmit, onCancel, isAdmin, show
     const dangerBtn = "bg-[#EF4444]/10 hover:bg-[#EF4444] text-[#EF4444] hover:text-white py-3 px-5 rounded-xl font-bold border border-[#EF4444]/30 transition-colors flex justify-center items-center gap-2 whitespace-nowrap";
     const successBtn = "bg-[#22C55E] hover:bg-[#16A34A] text-white py-3 px-5 rounded-xl font-bold shadow-sm transition-colors flex justify-center items-center gap-2 whitespace-nowrap";
     return (React.createElement("form", { ref: editorTopRef, onSubmit: onSubmit, className: "space-y-6 scroll-mt-24" },
-        React.createElement("div", { className: "bg-[#181B25]/80 border border-[#2A2F3D] rounded-2xl p-4 sm:p-5" },
-            React.createElement("div", { className: "flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4" },
-                React.createElement("div", null,
-                    React.createElement("p", { className: "text-[#94A3B8] text-xs font-bold tracking-widest uppercase mb-1" }, "Profile editor"),
-                    React.createElement("h3", { className: "text-xl font-extrabold text-white" }, "\u5B8C\u6210\u4F60\u7684 V-Nexus \u540D\u7247"),
-                    React.createElement("p", { className: "text-sm text-[#94A3B8] mt-1" }, "\u6BCF\u6B21\u53EA\u586B\u4E00\u6BB5\uFF0C\u6700\u5F8C\u5230\u300C\u9810\u89BD\u300D\u78BA\u8A8D\u5F8C\u518D\u5132\u5B58\u3002")),
-                React.createElement("div", { className: "min-w-[180px]" },
-                    React.createElement("div", { className: "flex items-center justify-between text-xs text-[#94A3B8] mb-1" },
-                        React.createElement("span", null, "\u5B8C\u6210\u5EA6"),
-                        React.createElement("span", { className: "text-white font-bold" },
-                            profileCompletion,
-                            "%")),
-                    React.createElement("div", { className: "h-2 bg-[#0F111A] rounded-full overflow-hidden border border-[#2A2F3D]" },
-                        React.createElement("div", { className: "h-full bg-[#8B5CF6] transition-all", style: { width: `${profileCompletion}%` } })))),
-            React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2" }, editorSteps.map((step, idx) => (React.createElement("button", { key: step.id, type: "button", onClick: () => setActiveStep(idx), className: `px-3 py-2 rounded-xl border text-xs font-bold transition-colors flex items-center justify-center gap-2 whitespace-nowrap ${activeStep === idx ? "bg-[#8B5CF6] border-[#8B5CF6] text-white" : idx < activeStep ? "bg-[#22C55E]/10 border-[#22C55E]/30 text-[#22C55E]" : "bg-[#0F111A] border-[#2A2F3D] text-[#94A3B8] hover:bg-[#1D2130] hover:text-white"}` },
-                React.createElement("i", { className: `fa-solid ${step.icon}` }),
-                React.createElement("span", null, step.label)))))),
+        React.createElement(EditorHeader, {completion:profileCompletion,steps:editorSteps,setStep:setActiveStep,active:activeStep}),
         currentStepId === "basic" && (React.createElement("div", { className: panelCls },
             React.createElement("div", null,
                 React.createElement("h3", { className: stepTitleCls },
@@ -2990,7 +2849,7 @@ const ProfileEditorForm = ({ form, updateForm, onSubmit, onCancel, isAdmin, show
             React.createElement("div", null,
                 React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u6211\u7684\u76F4\u64AD\u98A8\u683C\u4EE3\u8868\u4F5C"),
                 React.createElement("input", { type: "url", value: form.streamStyleUrl || "", onChange: (e) => updateForm({ streamStyleUrl: e.target.value }), className: inputCls, placeholder: "\u586B\u5165\u5F71\u7247\u9023\u7D50" })))),
-        currentStepId === "collab" && (React.createElement("div", { className: panelCls },
+        currentStepId === "platform" && (React.createElement("div", { className: panelCls },
             React.createElement("div", null,
                 React.createElement("h3", { className: stepTitleCls },
                     React.createElement("i", { className: "fa-solid fa-handshake-angle text-[#22C55E]" }),
@@ -3054,7 +2913,7 @@ const ProfileEditorForm = ({ form, updateForm, onSubmit, onCancel, isAdmin, show
                     "\u53EF\u806F\u52D5\u6642\u6BB5 ",
                     React.createElement("span", { className: "text-[#EF4444]" }, "*")),
                 React.createElement(ScheduleEditor, { form: form, updateForm: updateForm })))),
-        currentStepId === "contact" && (React.createElement("div", { className: panelCls },
+        currentStepId === "schedule" && (React.createElement("div", { className: panelCls },
             React.createElement("div", null,
                 React.createElement("h3", { className: stepTitleCls },
                     React.createElement("i", { className: "fa-solid fa-envelope text-[#38BDF8]" }),
@@ -3069,7 +2928,7 @@ const ProfileEditorForm = ({ form, updateForm, onSubmit, onCancel, isAdmin, show
                         React.createElement("input", { type: "email", value: form.publicEmail || "", onChange: (e) => {
                                 updateForm({ publicEmail: e.target.value, publicEmailVerified: false });
                                 setOtpStatus("idle");
-                            }, className: inputCls, placeholder: "\u4F8B\u5982\uFF1Abusiness@example.com" }),
+                            }, className: inputCls, placeholder: "\u4F8B\u5982\member@example.invalid" }),
                         form.publicEmailVerified && (React.createElement("p", { className: "text-[#22C55E] text-xs mt-1.5 font-bold" },
                             React.createElement("i", { className: "fa-solid fa-circle-check" }),
                             " \u4FE1\u7BB1\u5DF2\u9A57\u8B49"))),
@@ -3132,13 +2991,13 @@ const ProfileEditorForm = ({ form, updateForm, onSubmit, onCancel, isAdmin, show
                     React.createElement("div", { className: "grid grid-cols-3 gap-2 order-1 sm:order-2 w-full sm:w-auto" },
                         React.createElement("button", { type: "button", onClick: goPrevStep, disabled: isFirstStep, className: secondaryBtn + " text-sm px-2 sm:px-4 min-w-0" },
                             React.createElement("i", { className: "fa-solid fa-arrow-left" }),
-                            React.createElement("span", null, "\u4E0A\u4E00\u6BB5")),
+                            React.createElement("span", null, "上一步")),
                         React.createElement("button", { type: "submit", className: (isLastStep ? successBtn : secondaryBtn) + " text-sm px-2 sm:px-4 min-w-0" },
                             React.createElement("i", { className: "fa-solid fa-floppy-disk" }),
                             React.createElement("span", { className: "hidden sm:inline" }, isAdmin ? "強制儲存更新" : "儲存名片"),
                             React.createElement("span", { className: "sm:hidden" }, "\u5132\u5B58")),
                         !isLastStep ? (React.createElement("button", { type: "button", onClick: goNextStep, className: primaryBtn + " text-sm px-2 sm:px-4 min-w-0" },
-                            React.createElement("span", null, "\u4E0B\u4E00\u6BB5"),
+                            React.createElement("span", null, "下一步"),
                             React.createElement("i", { className: "fa-solid fa-arrow-right" }))) : (React.createElement("button", { type: "button", disabled: true, className: secondaryBtn + " text-sm px-2 sm:px-4 min-w-0 opacity-50 cursor-not-allowed" },
                             React.createElement("i", { className: "fa-solid fa-check" }),
                             React.createElement("span", null, "\u5B8C\u6210")))))))));
@@ -3323,11 +3182,12 @@ const CommissionPlanningPage = ({ navigate, realVtubers = [], onNavigateProfile,
     useEffect(() => { setCommissionPage(1); }, [activeRoleFilter, activeCreatorStyleFilter]);
     useEffect(() => { setRequestPage(1); }, [requestFilter, requestStyleFilter]);
     useEffect(() => {
+        if (!isBoardOnly) return;
         const q = query(collection(db, getPath("commission_requests")), orderBy("createdAt", "desc"), limit(80));
         const unsub = onSnapshot(q, (snap) => setRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => console.warn("委託佈告欄讀取失敗:", err));
         return () => unsub();
     }, []);
-    const creatorList = (Array.isArray(realVtubers) ? realVtubers : []).filter((v) => v && v.isVerified && !v.isBlacklisted && Array.isArray(v.creatorRoles) && v.creatorRoles.length > 0 && !String(v.id || "").startsWith("mock")).sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+    const creatorList = (Array.isArray(realVtubers) ? realVtubers : []).filter((v) => isVisible(v, null) && v.isVerified && !v.isBlacklisted && Array.isArray(v.creatorRoles) && v.creatorRoles.length > 0 && !String(v.id || "").startsWith("mock")).sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
     const filteredCreatorList = creatorList.filter((v) => {
         const roles = Array.isArray(v.creatorRoles) ? v.creatorRoles : [];
         const styles = Array.isArray(v.creatorStyles) ? v.creatorStyles : [];
@@ -3416,23 +3276,94 @@ const CommissionPlanningPage = ({ navigate, realVtubers = [], onNavigateProfile,
         }
     };
     const authorOf = (uid) => (realVtubers || []).find((v) => v.id === uid);
-    return (React.createElement("div", { ref: commissionTopRef, className: "vnexus-commission-page max-w-6xl mx-auto px-4 py-6 sm:py-10 animate-fade-in-up min-h-[100dvh] overflow-x-hidden" },
-        React.createElement("div", { className: "vnexus-commission-hero mb-5 sm:mb-8 bg-[#181B25] border border-[#2A2F3D] rounded-2xl p-4 sm:p-8 shadow-sm" },
-            React.createElement("p", { className: "text-[10px] sm:text-xs font-bold text-[#38BDF8] tracking-[0.18em] uppercase mb-2 sm:mb-3" }, isBoardOnly ? "Commission Board" : "Creator Market"),
-            React.createElement("div", { className: "flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 sm:gap-5" },
-                React.createElement("div", null,
-                    React.createElement("div", { className: "flex items-center justify-between gap-3 mb-2 sm:mb-3" },
-                        React.createElement("h2", { className: "text-2xl sm:text-4xl font-extrabold text-white min-w-0" }, isBoardOnly ? "委託佈告欄" : "繪師 / 建模師 / 剪輯師委託專區"),
-                        isBoardOnly && (React.createElement("button", { onClick: () => navigate("commissions"), className: "sm:hidden inline-flex items-center justify-center bg-[#1D2130] hover:bg-[#2A2F3D] text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap flex-shrink-0" }, "\u627E\u5275\u4F5C\u8005"))),
-                    React.createElement("p", { className: "text-[#94A3B8] max-w-2xl leading-relaxed text-sm sm:text-base" }, isBoardOnly ? "想找繪圖、建模、剪輯找不到人？來佈告欄表達需求，老師們可能就會找上你哦！" : "找作品集、看檔期，快速比較繪師、建模師與剪輯師的名片資料。")),
-                React.createElement("div", { className: "vnexus-commission-hero-actions grid grid-cols-2 sm:flex sm:flex-row gap-2 sm:gap-3" }, isBoardOnly ? (React.createElement(React.Fragment, null,
-                    React.createElement("button", { onClick: () => navigate("commissions"), className: "hidden sm:inline-flex items-center justify-center bg-[#1D2130] hover:bg-[#2A2F3D] text-white px-5 py-3 rounded-xl font-bold transition-colors whitespace-nowrap" }, "\u627E\u5275\u4F5C\u8005"))) : (React.createElement(React.Fragment, null,
-                    React.createElement("button", { onClick: () => { navigate("dashboard"); setTimeout(() => { document.getElementById("creator-service-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 180); setTimeout(() => { document.getElementById("creator-service-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 650); }, className: "inline-flex items-center justify-center bg-[#1D2130] hover:bg-[#2A2F3D] text-white px-3 sm:px-5 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base font-bold transition-colors whitespace-nowrap" }, "\u88DC\u4E0A\u5275\u4F5C\u6280\u80FD"),
-                    React.createElement("button", { onClick: () => navigate("commission-board"), className: "inline-flex items-center justify-center bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-3 sm:px-5 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base font-bold transition-colors whitespace-nowrap" }, "\u59D4\u8A17\u4F48\u544A\u6B04")))))),
-        !isBoardOnly && false && (React.createElement("div", { className: "mb-6 flex gap-2 bg-[#11131C] border border-[#2A2F3D] p-1 rounded-2xl w-fit" },
-            React.createElement("button", { onClick: () => setActiveTab("creators"), className: `px-4 py-2 rounded-xl text-sm font-extrabold transition-colors ${activeTab === "creators" ? "bg-[#38BDF8] text-[#0F111A]" : "text-[#94A3B8] hover:text-white"}` }, "\u627E\u5275\u4F5C\u8005"),
-            React.createElement("button", { onClick: () => setActiveTab("requests"), className: `px-4 py-2 rounded-xl text-sm font-extrabold transition-colors ${activeTab === "requests" ? "bg-[#8B5CF6] text-white" : "text-[#94A3B8] hover:text-white"}` }, "\u59D4\u8A17\u4F48\u544A\u6B04"))),
-        !isBoardOnly && activeTab === "creators" && React.createElement(React.Fragment, null,
+    const toggleRequest = () => {
+        resetRequestForm();
+        setIsRequestFormOpen(x=>!x);
+    };
+    const createService = () => {
+        navigate("dashboard");
+        setTimeout(()=>document.getElementById("creator-service-section")?.scrollIntoView({block:"start"}),250);
+    };
+    return (React.createElement("div", {ref:commissionTopRef, className:"nx-market nx-wide"},
+        React.createElement(CommissionHead, {board:isBoardOnly,add:isBoardOnly?toggleRequest:createService,
+            go:()=>isBoardOnly?document.getElementById('nx-services')?.scrollIntoView({behavior:"smooth"}):navigate('commission-board')}),
+        isBoardOnly && activeTab === "requests" && React.createElement("div", { className: "space-y-6" },
+            React.createElement("div",{className:"nx-offer-filters"},
+                React.createElement("div",{className:"nx-tabs"},requestFilters.map(t=>React.createElement("button",{
+                    key:t,"aria-pressed":requestFilter===t,onClick:()=>setRequestFilter(t)},t==="All"?"全部需求":t))),
+                React.createElement("select",{value:requestStyleFilter,"aria-label":"進階風格篩選",onChange:e=>setRequestStyleFilter(e.target.value)},
+                    requestStyleFilters.map(t=>React.createElement("option",{key:t,value:t},t==="All"?"全部創作風格":t)))),
+            isRequestFormOpen && (React.createElement("div", { className: "bg-[#181B25] border border-[#2A2F3D] rounded-2xl p-5 sm:p-6 shadow-sm" },
+                React.createElement("h3", { className: "text-white text-xl font-extrabold mb-5" }, requestForm.id ? "編輯委託需求" : "發布新的委託需求"),
+                React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
+                    React.createElement("div", { className: "md:col-span-3" },
+                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u9700\u6C42\u6A19\u984C *"),
+                        React.createElement("input", { value: requestForm.title, onChange: (e) => setRequestForm({ ...requestForm, title: e.target.value }), className: inputCls, placeholder: "\u4F8B\u5982\uFF1A\u60F3\u627E\u53EF\u611B\u98A8\u683C\u982D\u8CBC\u7E6A\u5E2B" })),
+                    React.createElement("div", null,
+                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u9700\u6C42\u985E\u578B"),
+                        React.createElement("select", { value: requestForm.requestType, onChange: (e) => setRequestForm({ ...requestForm, requestType: e.target.value }), className: inputCls }, ["繪圖", "建模", "剪輯", "其他"].map((x) => React.createElement("option", { key: x, value: x }, x)))),
+                    React.createElement("div", null,
+                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u9810\u7B97\u5340\u9593"),
+                        React.createElement("select", { value: requestForm.budgetRange, onChange: (e) => setRequestForm({ ...requestForm, budgetRange: e.target.value }), className: inputCls }, REQUEST_BUDGET_OPTIONS.map((x) => React.createElement("option", { key: x, value: x }, x)))),
+                    React.createElement("div", null,
+                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u5E0C\u671B\u5B8C\u6210\u65E5\u671F"),
+                        React.createElement("input", { type: "date", value: requestForm.deadline, onChange: (e) => setRequestForm({ ...requestForm, deadline: e.target.value }), className: inputCls })),
+                    React.createElement("div", { className: "md:col-span-3" },
+                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-3" },
+                            "\u559C\u6B61\u7684\u98A8\u683C ",
+                            React.createElement("span", { className: "text-[#94A3B8] text-xs font-normal" }, "\u53EF\u591A\u9078")),
+                        React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2" }, CREATOR_STYLE_OPTIONS.map((style) => {
+                            const checked = Array.isArray(requestForm.styles) && requestForm.styles.includes(style);
+                            return (React.createElement("label", { key: style, className: "flex items-center gap-2 cursor-pointer rounded-xl border px-3 py-2 transition-colors " + (checked ? "bg-[#8B5CF6]/10 border-[#8B5CF6]/40 text-[#C4B5FD]" : "bg-[#11131C] border-[#2A2F3D] text-[#CBD5E1] hover:bg-[#1D2130]") },
+                                React.createElement("input", { type: "checkbox", checked: checked, onChange: () => {
+                                        const current = Array.isArray(requestForm.styles) ? requestForm.styles : [];
+                                        const next = checked ? current.filter((x) => x !== style) : [...current, style].slice(0, 12);
+                                        setRequestForm({ ...requestForm, styles: next });
+                                    }, className: "accent-purple-500 w-4 h-4" }),
+                                React.createElement("span", { className: "text-sm font-bold" }, style)));
+                        })),
+                        Array.isArray(requestForm.styles) && requestForm.styles.includes(REQUEST_STYLE_OTHER) && (React.createElement("input", { value: requestForm.styleOtherText || "", onChange: (e) => setRequestForm({ ...requestForm, styleOtherText: e.target.value }), className: inputCls + " mt-3", placeholder: "\u8ACB\u586B\u5BEB\u5176\u4ED6\u559C\u6B61\u7684\u98A8\u683C" }))),
+                    React.createElement("div", { className: "md:col-span-3" },
+                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u53C3\u8003\u9023\u7D50"),
+                        React.createElement("input", { value: requestForm.referenceUrl, onChange: (e) => setRequestForm({ ...requestForm, referenceUrl: e.target.value }), className: inputCls, placeholder: "\u53EF\u653E\u53C3\u8003\u5716\u3001\u5F71\u7247\u6216 Notion / X / Google Drive \u9023\u7D50" })),
+                    React.createElement("div", { className: "md:col-span-3" },
+                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u9700\u6C42\u8AAA\u660E *"),
+                        React.createElement("textarea", { value: requestForm.description, onChange: (e) => setRequestForm({ ...requestForm, description: e.target.value }), className: inputCls + " min-h-[140px]", placeholder: "\u7C21\u55AE\u63CF\u8FF0\u4F60\u60F3\u505A\u4EC0\u9EBC\u3001\u7528\u9014\u3001\u5E0C\u671B\u98A8\u683C\u8207\u6CE8\u610F\u4E8B\u9805\u3002" }))),
+                React.createElement("div", { className: "flex flex-col sm:flex-row justify-end gap-3 mt-5" },
+                    React.createElement("button", { onClick: () => { resetRequestForm(); setIsRequestFormOpen(false); }, className: "bg-[#1D2130] hover:bg-[#2A2F3D] text-white px-5 py-3 rounded-xl font-bold" }, "\u53D6\u6D88"),
+                    React.createElement("button", { onClick: handleSaveRequest, className: "bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-6 py-3 rounded-xl font-bold" }, requestForm.id ? "儲存修改" : "發布需求")))),
+            filteredRequests.length === 0 ? (React.createElement("div", { className: "bg-[#181B25] border border-dashed border-[#2A2F3D] rounded-2xl p-8 text-center" },
+                React.createElement("p", { className: "text-white text-lg font-bold mb-2" }, "\u9084\u6C92\u6709\u59D4\u8A17\u9700\u6C42"),
+                React.createElement("p", { className: "text-[#94A3B8] text-sm mb-5" }, "\u6709\u982D\u8CBC\u3001\u7ACB\u7E6A\u3001\u5EFA\u6A21\u6216\u526A\u8F2F\u9700\u6C42\u55CE\uFF1F\u767C\u4E00\u5247\u9700\u6C42\uFF0C\u8B93\u5275\u4F5C\u8005\u66F4\u5BB9\u6613\u770B\u898B\u4F60\u3002"),
+                React.createElement("button", { onClick: () => setIsRequestFormOpen(true), className: "bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 rounded-xl font-bold" }, "新增需求"))) : (React.createElement(React.Fragment, null,
+                React.createElement("div", { className: "nx-offers" }, pagedRequests.map((r) => {
+                    const author = authorOf(r.userId);
+                    const applicants = Array.isArray(r.applicants) ? r.applicants : [];
+                    const applicantProfiles = applicants.map((uid) => authorOf(uid)).filter(Boolean);
+                    const isOwner = user && r.userId === user.uid;
+                    const isApplying = user && applicants.includes(user.uid);
+                    const displayStyles = (Array.isArray(r.styles) ? r.styles : []).map((s) => s === REQUEST_STYLE_OTHER ? (r.styleOtherText || "其他") : s).filter(Boolean);
+                    return React.createElement(Bounty,{key:r.id,r,author,applicants:applicantProfiles,
+                        deadline:r.deadline?formatDateOnly(r.deadline):"",styles:displayStyles,open:openProfile,
+                        actions:React.createElement(React.Fragment,null,
+                                r.referenceUrl && React.createElement("button", { onClick: () => openPortfolio(r.referenceUrl), className: "bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0F111A] px-2 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm" }, "\u770B\u53C3\u8003\u8CC7\u6599"),
+                                !isOwner && React.createElement("button", { disabled: !isApplying && applicants.length >= 5, onClick: () => handleApplyRequest(r), className: (isApplying ? "bg-[#1D2130] text-[#CBD5E1]" : applicants.length >= 5 ? "bg-[#1D2130] text-[#64748B] cursor-not-allowed" : "bg-[#8B5CF6] hover:bg-[#7C3AED] text-white") + " px-2 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm" }, isApplying ? "取消接案意願" : applicants.length >= 5 ? "提案已滿" : "我想接案"),
+                                (isOwner || isAdmin) && React.createElement(React.Fragment, null,
+                                    React.createElement("button", { onClick: () => handleEditRequest(r), className: "bg-[#1D2130] hover:bg-[#2A2F3D] text-white px-2 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm" }, "\u7DE8\u8F2F"),
+                                    React.createElement("button", { onClick: () => handleDeleteRequest(r.id), className: "bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#EF4444] border border-[#EF4444]/30 px-2 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap" }, "\u522A\u9664\u59D4\u8A17")))});
+                })),
+                filteredRequests.length > REQUEST_PAGE_SIZE && (React.createElement("div", { className: "mt-8 flex flex-wrap items-center justify-center gap-3" },
+                    React.createElement("button", { onClick: () => goCommissionRequestPage(safeRequestPage - 1), disabled: safeRequestPage === 1, className: `px-4 py-2 rounded-lg font-bold text-sm ${safeRequestPage === 1 ? "bg-[#181B25] text-gray-600 cursor-not-allowed" : "bg-[#1D2130] text-white hover:bg-[#2A2F3D]"}` }, "\u4E0A\u4E00\u9801"),
+                    React.createElement("span", { className: "text-[#94A3B8] text-sm font-bold" },
+                        "\u7B2C ",
+                        safeRequestPage,
+                        " / ",
+                        totalRequestPages,
+                        " \u9801"),
+                    React.createElement("button", { onClick: () => goCommissionRequestPage(safeRequestPage + 1), disabled: safeRequestPage === totalRequestPages, className: `px-4 py-2 rounded-lg font-bold text-sm ${safeRequestPage === totalRequestPages ? "bg-[#181B25] text-gray-600 cursor-not-allowed" : "bg-[#1D2130] text-white hover:bg-[#2A2F3D]"}` }, "\u4E0B\u4E00\u9801")))))),
+        React.createElement("section",{id:"nx-services"},
+            isBoardOnly&&React.createElement("div",{className:"nx-head"},React.createElement("h2",null,"技術創作者專區"),
+                React.createElement("button",{onClick:createService,className:"nx-link"},"登錄接案資訊")),
             React.createElement("div", { className: "vnexus-commission-controls mb-4 sm:mb-6 bg-[#11131C] border border-[#2A2F3D] rounded-2xl p-2.5 sm:p-5" },
                 React.createElement("div", { className: "vnexus-commission-controls-grid grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_320px_auto] items-end gap-2.5 sm:gap-4" },
                     React.createElement("div", { className: "col-span-2 sm:col-span-1 min-w-0" },
@@ -3514,125 +3445,10 @@ const CommissionPlanningPage = ({ navigate, realVtubers = [], onNavigateProfile,
                         " / ",
                         totalCommissionPages,
                         " \u9801"),
-                    React.createElement("button", { onClick: () => goCommissionCreatorPage(safeCommissionPage + 1), disabled: safeCommissionPage === totalCommissionPages, className: `px-4 py-2 rounded-lg font-bold text-sm ${safeCommissionPage === totalCommissionPages ? "bg-[#181B25] text-gray-600 cursor-not-allowed" : "bg-[#1D2130] text-white hover:bg-[#2A2F3D]"}` }, "\u4E0B\u4E00\u9801")))),
-        isBoardOnly && activeTab === "requests" && React.createElement("div", { className: "space-y-6" },
-            React.createElement("div", { className: "bg-[#11131C] border border-[#2A2F3D] rounded-2xl p-4 sm:p-5" },
-                React.createElement("div", { className: "grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_320px_auto] xl:items-end xl:justify-between gap-3 sm:gap-4" },
-                    React.createElement("div", { className: "col-span-2 xl:col-span-1 min-w-0" },
-                        React.createElement("p", { className: "text-xs font-bold text-[#94A3B8] mb-2 tracking-widest uppercase" }, "\u4E3B\u8981\u5206\u985E"),
-                        React.createElement("div", { className: "flex flex-wrap gap-2" }, requestFilters.map((type) => React.createElement("button", { key: type, onClick: () => setRequestFilter(type), className: `px-4 py-2 rounded-full text-sm font-bold border transition-colors ${requestFilter === type ? "bg-[#8B5CF6] text-white border-[#8B5CF6]" : "bg-[#181B25] text-[#CBD5E1] border-[#2A2F3D] hover:bg-[#1D2130]"}` }, type === "All" ? "全部需求" : type)))),
-                    React.createElement("div", { className: "min-w-0" },
-                        React.createElement("label", { className: "block text-xs font-bold text-[#94A3B8] mb-2 tracking-widest uppercase" }, "\u9032\u968E\u98A8\u683C\u7BE9\u9078"),
-                        React.createElement("select", { value: requestStyleFilter, onChange: (e) => setRequestStyleFilter(e.target.value), className: "w-full h-[42px] bg-[#181B25] border border-[#2A2F3D] text-white rounded-xl px-3 sm:px-4 py-2 outline-none focus:border-[#8B5CF6] text-xs sm:text-base" }, requestStyleFilters.map((style) => React.createElement("option", { key: style, value: style }, style === "All" ? "全部創作風格 / 類型" : style)))),
-                    React.createElement("button", { onClick: () => { resetRequestForm(); setIsRequestFormOpen(!isRequestFormOpen); }, className: "h-[34px] sm:h-[42px] bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-bold transition-colors whitespace-nowrap flex-shrink-0 text-xs sm:text-base justify-self-end self-end col-start-2 sm:col-start-auto mt-1 sm:mt-0" }, isRequestFormOpen ? "收起需求表單" : "發布委託需求"))),
-            isRequestFormOpen && (React.createElement("div", { className: "bg-[#181B25] border border-[#2A2F3D] rounded-2xl p-5 sm:p-6 shadow-sm" },
-                React.createElement("h3", { className: "text-white text-xl font-extrabold mb-5" }, requestForm.id ? "編輯委託需求" : "發布新的委託需求"),
-                React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-3 gap-4" },
-                    React.createElement("div", { className: "md:col-span-3" },
-                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u9700\u6C42\u6A19\u984C *"),
-                        React.createElement("input", { value: requestForm.title, onChange: (e) => setRequestForm({ ...requestForm, title: e.target.value }), className: inputCls, placeholder: "\u4F8B\u5982\uFF1A\u60F3\u627E\u53EF\u611B\u98A8\u683C\u982D\u8CBC\u7E6A\u5E2B" })),
-                    React.createElement("div", null,
-                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u9700\u6C42\u985E\u578B"),
-                        React.createElement("select", { value: requestForm.requestType, onChange: (e) => setRequestForm({ ...requestForm, requestType: e.target.value }), className: inputCls }, ["繪圖", "建模", "剪輯", "其他"].map((x) => React.createElement("option", { key: x, value: x }, x)))),
-                    React.createElement("div", null,
-                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u9810\u7B97\u5340\u9593"),
-                        React.createElement("select", { value: requestForm.budgetRange, onChange: (e) => setRequestForm({ ...requestForm, budgetRange: e.target.value }), className: inputCls }, REQUEST_BUDGET_OPTIONS.map((x) => React.createElement("option", { key: x, value: x }, x)))),
-                    React.createElement("div", null,
-                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u5E0C\u671B\u5B8C\u6210\u65E5\u671F"),
-                        React.createElement("input", { type: "date", value: requestForm.deadline, onChange: (e) => setRequestForm({ ...requestForm, deadline: e.target.value }), className: inputCls })),
-                    React.createElement("div", { className: "md:col-span-3" },
-                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-3" },
-                            "\u559C\u6B61\u7684\u98A8\u683C ",
-                            React.createElement("span", { className: "text-[#94A3B8] text-xs font-normal" }, "\u53EF\u591A\u9078")),
-                        React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2" }, CREATOR_STYLE_OPTIONS.map((style) => {
-                            const checked = Array.isArray(requestForm.styles) && requestForm.styles.includes(style);
-                            return (React.createElement("label", { key: style, className: "flex items-center gap-2 cursor-pointer rounded-xl border px-3 py-2 transition-colors " + (checked ? "bg-[#8B5CF6]/10 border-[#8B5CF6]/40 text-[#C4B5FD]" : "bg-[#11131C] border-[#2A2F3D] text-[#CBD5E1] hover:bg-[#1D2130]") },
-                                React.createElement("input", { type: "checkbox", checked: checked, onChange: () => {
-                                        const current = Array.isArray(requestForm.styles) ? requestForm.styles : [];
-                                        const next = checked ? current.filter((x) => x !== style) : [...current, style].slice(0, 12);
-                                        setRequestForm({ ...requestForm, styles: next });
-                                    }, className: "accent-purple-500 w-4 h-4" }),
-                                React.createElement("span", { className: "text-sm font-bold" }, style)));
-                        })),
-                        Array.isArray(requestForm.styles) && requestForm.styles.includes(REQUEST_STYLE_OTHER) && (React.createElement("input", { value: requestForm.styleOtherText || "", onChange: (e) => setRequestForm({ ...requestForm, styleOtherText: e.target.value }), className: inputCls + " mt-3", placeholder: "\u8ACB\u586B\u5BEB\u5176\u4ED6\u559C\u6B61\u7684\u98A8\u683C" }))),
-                    React.createElement("div", { className: "md:col-span-3" },
-                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u53C3\u8003\u9023\u7D50"),
-                        React.createElement("input", { value: requestForm.referenceUrl, onChange: (e) => setRequestForm({ ...requestForm, referenceUrl: e.target.value }), className: inputCls, placeholder: "\u53EF\u653E\u53C3\u8003\u5716\u3001\u5F71\u7247\u6216 Notion / X / Google Drive \u9023\u7D50" })),
-                    React.createElement("div", { className: "md:col-span-3" },
-                        React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" }, "\u9700\u6C42\u8AAA\u660E *"),
-                        React.createElement("textarea", { value: requestForm.description, onChange: (e) => setRequestForm({ ...requestForm, description: e.target.value }), className: inputCls + " min-h-[140px]", placeholder: "\u7C21\u55AE\u63CF\u8FF0\u4F60\u60F3\u505A\u4EC0\u9EBC\u3001\u7528\u9014\u3001\u5E0C\u671B\u98A8\u683C\u8207\u6CE8\u610F\u4E8B\u9805\u3002" }))),
-                React.createElement("div", { className: "flex flex-col sm:flex-row justify-end gap-3 mt-5" },
-                    React.createElement("button", { onClick: () => { resetRequestForm(); setIsRequestFormOpen(false); }, className: "bg-[#1D2130] hover:bg-[#2A2F3D] text-white px-5 py-3 rounded-xl font-bold" }, "\u53D6\u6D88"),
-                    React.createElement("button", { onClick: handleSaveRequest, className: "bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-6 py-3 rounded-xl font-bold" }, requestForm.id ? "儲存修改" : "發布需求")))),
-            filteredRequests.length === 0 ? (React.createElement("div", { className: "bg-[#181B25] border border-dashed border-[#2A2F3D] rounded-2xl p-8 text-center" },
-                React.createElement("p", { className: "text-white text-lg font-bold mb-2" }, "\u9084\u6C92\u6709\u59D4\u8A17\u9700\u6C42"),
-                React.createElement("p", { className: "text-[#94A3B8] text-sm mb-5" }, "\u6709\u982D\u8CBC\u3001\u7ACB\u7E6A\u3001\u5EFA\u6A21\u6216\u526A\u8F2F\u9700\u6C42\u55CE\uFF1F\u767C\u4E00\u5247\u9700\u6C42\uFF0C\u8B93\u5275\u4F5C\u8005\u66F4\u5BB9\u6613\u770B\u898B\u4F60\u3002"),
-                React.createElement("button", { onClick: () => setIsRequestFormOpen(true), className: "bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 rounded-xl font-bold" }, "\u767C\u5E03\u59D4\u8A17\u9700\u6C42"))) : (React.createElement(React.Fragment, null,
-                React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5" }, pagedRequests.map((r) => {
-                    const author = authorOf(r.userId);
-                    const applicants = Array.isArray(r.applicants) ? r.applicants : [];
-                    const applicantProfiles = applicants.map((uid) => authorOf(uid)).filter(Boolean);
-                    const isOwner = user && r.userId === user.uid;
-                    const isApplying = user && applicants.includes(user.uid);
-                    const displayStyles = (Array.isArray(r.styles) ? r.styles : []).map((s) => s === REQUEST_STYLE_OTHER ? (r.styleOtherText || "其他") : s).filter(Boolean);
-                    return (React.createElement("article", { key: r.id, className: "bg-[#181B25] border border-[#2A2F3D] rounded-2xl p-5 shadow-sm hover:bg-[#1D2130] transition-colors h-full flex flex-col" },
-                        React.createElement("div", { className: "flex items-start gap-3 mb-4" },
-                            React.createElement("button", { onClick: () => author && openProfile(author), className: "w-12 h-12 rounded-2xl bg-[#11131C] border border-[#2A2F3D] overflow-hidden flex-shrink-0", title: "\u67E5\u770B\u767C\u6848\u8005\u540D\u7247" }, author?.avatar ? React.createElement("img", { src: sanitizeUrl(author.avatar), alt: author?.name || "發案者", className: "vnexus-critical-avatar-img w-full h-full object-cover", onError: (e) => { applyVnexusImageFallback(e.currentTarget); } }) : React.createElement("div", { className: "w-full h-full flex items-center justify-center text-[#64748B]" },
-                                React.createElement("i", { className: "fa-solid fa-user" }))),
-                            React.createElement("div", { className: "min-w-0 flex-1" },
-                                React.createElement("span", { className: "inline-flex bg-[#8B5CF6]/15 text-[#A78BFA] border border-[#8B5CF6]/30 px-3 py-1 rounded-full text-xs font-extrabold mb-2" }, r.requestType || "委託"),
-                                React.createElement("h3", { className: "text-white text-xl font-extrabold leading-tight line-clamp-2 w-full break-words" }, r.title || "未命名需求"),
-                                React.createElement("p", { className: "text-xs text-[#94A3B8] mt-1" },
-                                    "\u767C\u6848\u8005\uFF1A",
-                                    author ? (React.createElement("button", { type: "button", onClick: () => openProfile(author), className: "text-white font-bold hover:text-[#A78BFA] hover:underline underline-offset-4 transition-colors" }, author.name || "匿名創作者")) : (React.createElement("span", { className: "text-white font-bold" }, "\u533F\u540D\u5275\u4F5C\u8005"))))),
-                        React.createElement("p", { className: "text-[#CBD5E1] text-sm leading-relaxed line-clamp-3 mb-4" }, r.description),
-                        React.createElement("div", { className: "mt-auto flex flex-col" },
-                            React.createElement("div", { className: "pt-3 border-t border-[#2A2F3D]/70" },
-                                React.createElement("div", { className: "flex flex-wrap gap-2 mb-3" },
-                                    displayStyles.slice(0, 6).map((s) => React.createElement("span", { key: s, className: "bg-[#11131C] border border-[#2A2F3D] text-[#CBD5E1] px-2.5 py-1 rounded-full text-xs font-bold" }, s)),
-                                    displayStyles.length === 0 && React.createElement("span", { className: "bg-[#11131C] border border-[#2A2F3D] text-[#94A3B8] px-2.5 py-1 rounded-full text-xs font-bold" }, "\u98A8\u683C\u53EF\u8A0E\u8AD6")),
-                                React.createElement("div", { className: "text-xs text-[#94A3B8] space-y-1 mb-4" },
-                                    React.createElement("p", null,
-                                        "\u5E0C\u671B\u5B8C\u6210\uFF1A",
-                                        React.createElement("span", { className: "text-white font-bold" }, r.deadline ? formatDateOnly(r.deadline) : "可討論")),
-                                    React.createElement("p", null,
-                                        "\u9810\u7B97\uFF1A",
-                                        React.createElement("span", { className: "text-white font-bold" }, r.budgetRange || "歡迎私訊")),
-                                    React.createElement("p", null,
-                                        "\u76EE\u524D\u6709 ",
-                                        React.createElement("span", { className: "text-[#38BDF8] font-bold" },
-                                            applicants.length,
-                                            "/5"),
-                                        " \u4F4D\u5275\u4F5C\u8005\u8868\u793A\u6709\u8208\u8DA3"))),
-                            React.createElement("div", { className: "mb-4 rounded-xl bg-[#0F111A] border border-[#2A2F3D] p-3" },
-                                React.createElement("div", { className: "flex items-center justify-between gap-3 mb-2" },
-                                    React.createElement("p", { className: "text-xs font-extrabold text-[#CBD5E1]" }, "\u63D0\u6848\u4EBA\u540D\u55AE"),
-                                    React.createElement("span", { className: "text-[11px] text-[#94A3B8]" }, "\u6700\u591A 5 \u4F4D")),
-                                React.createElement("div", { className: "flex items-center gap-2" },
-                                    React.createElement("div", { className: "flex -space-x-2" },
-                                        applicantProfiles.slice(0, 5).map((a) => (React.createElement("button", { key: a.id, onClick: () => openProfile(a), className: "w-8 h-8 rounded-full ring-2 ring-[#0F111A] bg-[#1D2130] overflow-hidden border border-[#2A2F3D]", title: a.name || "接案人" }, a.avatar ? React.createElement("img", { src: sanitizeUrl(a.avatar), alt: a.name || "接案人", className: "vnexus-critical-avatar-img w-full h-full object-cover", onError: (e) => { applyVnexusImageFallback(e.currentTarget); } }) : React.createElement("span", { className: "w-full h-full flex items-center justify-center text-[#64748B] text-xs" },
-                                            React.createElement("i", { className: "fa-solid fa-user" }))))),
-                                        applicantProfiles.length === 0 && React.createElement("div", { className: "w-8 h-8 rounded-full bg-[#1D2130] ring-2 ring-[#0F111A] flex items-center justify-center text-[#64748B] text-xs" },
-                                            React.createElement("i", { className: "fa-regular fa-user" }))),
-                                    React.createElement("p", { className: "text-xs text-[#94A3B8] leading-relaxed" }, "\u767C\u6848\u4EBA\u9084\u5728\u6311\u9078\u4E2D\uFF1B\u5982\u7121\u9032\u4E00\u6B65\u901A\u77E5\uFF0C\u8ACB\u52FF\u4E3B\u52D5\u6253\u64FE\u767C\u6848\u4EBA\u3002"))),
-                            React.createElement("div", { className: "grid grid-cols-3 sm:flex sm:flex-row gap-2" },
-                                r.referenceUrl && React.createElement("button", { onClick: () => openPortfolio(r.referenceUrl), className: "bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0F111A] px-2 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm" }, "\u770B\u53C3\u8003\u8CC7\u6599"),
-                                !isOwner && React.createElement("button", { disabled: !isApplying && applicants.length >= 5, onClick: () => handleApplyRequest(r), className: (isApplying ? "bg-[#1D2130] text-[#CBD5E1]" : applicants.length >= 5 ? "bg-[#1D2130] text-[#64748B] cursor-not-allowed" : "bg-[#8B5CF6] hover:bg-[#7C3AED] text-white") + " px-2 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm" }, isApplying ? "取消接案意願" : applicants.length >= 5 ? "提案已滿" : "我想接案"),
-                                (isOwner || isAdmin) && React.createElement(React.Fragment, null,
-                                    React.createElement("button", { onClick: () => handleEditRequest(r), className: "bg-[#1D2130] hover:bg-[#2A2F3D] text-white px-2 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm" }, "\u7DE8\u8F2F"),
-                                    React.createElement("button", { onClick: () => handleDeleteRequest(r.id), className: "bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#EF4444] border border-[#EF4444]/30 px-2 sm:px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap" }, "\u522A\u9664\u59D4\u8A17"))))));
-                })),
-                filteredRequests.length > REQUEST_PAGE_SIZE && (React.createElement("div", { className: "mt-8 flex flex-wrap items-center justify-center gap-3" },
-                    React.createElement("button", { onClick: () => goCommissionRequestPage(safeRequestPage - 1), disabled: safeRequestPage === 1, className: `px-4 py-2 rounded-lg font-bold text-sm ${safeRequestPage === 1 ? "bg-[#181B25] text-gray-600 cursor-not-allowed" : "bg-[#1D2130] text-white hover:bg-[#2A2F3D]"}` }, "\u4E0A\u4E00\u9801"),
-                    React.createElement("span", { className: "text-[#94A3B8] text-sm font-bold" },
-                        "\u7B2C ",
-                        safeRequestPage,
-                        " / ",
-                        totalRequestPages,
-                        " \u9801"),
-                    React.createElement("button", { onClick: () => goCommissionRequestPage(safeRequestPage + 1), disabled: safeRequestPage === totalRequestPages, className: `px-4 py-2 rounded-lg font-bold text-sm ${safeRequestPage === totalRequestPages ? "bg-[#181B25] text-gray-600 cursor-not-allowed" : "bg-[#1D2130] text-white hover:bg-[#2A2F3D]"}` }, "\u4E0B\u4E00\u9801"))))))));
+                    React.createElement("button", { onClick: () => goCommissionCreatorPage(safeCommissionPage + 1), disabled: safeCommissionPage === totalCommissionPages, className: `px-4 py-2 rounded-lg font-bold text-sm ${safeCommissionPage === totalCommissionPages ? "bg-[#181B25] text-gray-600 cursor-not-allowed" : "bg-[#1D2130] text-white hover:bg-[#2A2F3D]"}` }, "\u4E0B\u4E00\u9801"))))
+        ));
 };
-const HomePage = ({ navigate, onOpenRules, onOpenUpdates, hasUnreadUpdates, siteStats = { pageViews: null }, realCollabs = [], displayCollabs = [], currentTime = Date.now(), isLoadingCollabs, goToBulletin, registeredCount, realVtubers = [], setSelectedVTuber, realBulletins = [], onShowParticipants, user, isVerifiedUser, onApply, onNavigateProfile, onOpenStoryComposer, onSubmitFeedback, showToast, }) => {
+const HomePage = ({ teams, renderTeam, seen, onlineCount, viewApplicants, navigate, onOpenRules, onOpenUpdates, hasUnreadUpdates, siteStats = { pageViews: null }, displayCollabs = [], currentTime = Date.now(), onCreateBulletin, realVtubers = [], user, isVerifiedUser, onNavigateProfile, onOpenStoryComposer, onSubmitFeedback, showToast, }) => {
     const [statusShuffleSeed, setStatusShuffleSeed] = useState(Date.now());
     const [isShuffling, setIsShuffling] = useState(false);
     const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
@@ -3647,11 +3463,9 @@ const HomePage = ({ navigate, onOpenRules, onOpenUpdates, hasUnreadUpdates, site
             setIsShuffling(false);
         }, 240);
     };
-    const safeBulletins = Array.isArray(realBulletins) ? realBulletins : [];
+
     const [homeCommissionRequests, setHomeCommissionRequests] = useState([]);
-    const goToCommissionRequests = () => {
-        navigate("commission-board");
-    };
+
     useEffect(() => {
         const q = query(collection(db, getPath("commission_requests")), orderBy("createdAt", "desc"), limit(12));
         const unsub = onSnapshot(q, (snap) => setHomeCommissionRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => console.warn("首頁委託佈告欄讀取失敗:", err));
@@ -3660,28 +3474,7 @@ const HomePage = ({ navigate, onOpenRules, onOpenUpdates, hasUnreadUpdates, site
     const completedCollabsCount = useMemo(() => {
         return siteStats?.totalCompletedCollabs || 0;
     }, [siteStats]);
-    const randomBulletins = useMemo(() => {
-        const active = safeBulletins.filter((b) => !b.recruitEndTime || currentTime < b.recruitEndTime);
-        return [...active]
-            .sort((a, b) => getStableRandom(a.id) - getStableRandom(b.id))
-            .slice(0, 3)
-            .map((b) => {
-            const vt = realVtubers.find((v) => v.id === b.userId) || {
-                name: "匿名",
-                avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Anon",
-            };
-            const safeApplicants = Array.isArray(b.applicants) ? b.applicants : [];
-            const applicantsData = safeApplicants
-                .map((uid) => realVtubers.find((v) => v.id === uid))
-                .filter(Boolean);
-            return {
-                ...b,
-                vtuber: vt,
-                postedAt: formatTime(b.createdAt),
-                applicantsData,
-            };
-        });
-    }, [safeBulletins, currentTime, realVtubers]);
+
     const safeDisplayCollabs = Array.isArray(displayCollabs)
         ? displayCollabs
         : [];
@@ -3692,37 +3485,26 @@ const HomePage = ({ navigate, onOpenRules, onOpenUpdates, hasUnreadUpdates, site
             .filter((c) => c && c.id)
             .sort((a, b) => getStableRandom(a.id) - getStableRandom(b.id))
             .slice(0, 4);
-    }, [safeDisplayCollabs.length]);
+    }, [safeDisplayCollabs]);
+    const publicProfiles = useMemo(() => realVtubers.filter(v =>
+        v && !String(v.id || "").startsWith("mock") && isVisible(v, null)
+    ), [realVtubers]);
     const recommendedVtubers = useMemo(() => {
-        const myProfile = user ? realVtubers.find((v) => v.id === user.uid) : null;
-        const isVerified = hasVerifiedMemberAccess(myProfile);
-        const candidates = [...realVtubers].filter((v) => v.isVerified &&
-            !v.isBlacklisted &&
-            v.activityStatus !== "sleep" &&
-            v.activityStatus !== "graduated" &&
-            !String(v.id || "").startsWith("mock") &&
-            v.id !== user?.uid);
-        if (!isVerified) {
-            return candidates
-                .sort(() => Math.random() - 0.5)
-                .slice(0, 5);
-        }
-        const scoredCandidates = candidates.map((v) => ({
-            ...v,
-            compatibilityScore: calculateCompatibility(myProfile, v),
-        }));
-        let qualified = scoredCandidates.filter((v) => v.compatibilityScore >= 80);
-        if (qualified.length === 0) {
-            qualified = scoredCandidates
-                .sort((a, b) => b.compatibilityScore - a.compatibilityScore)
-                .slice(0, 5);
-        }
-        return qualified
-            .sort(() => Math.random() - 0.5)
-            .slice(0, 5);
-    }, [realVtubers, user]);
+        const me = user && realVtubers.find(v => v.id === user.uid);
+        const members = publicProfiles.filter(v => v.id !== user?.uid);
+        const matches = hasVerifiedMemberAccess(me) ? members.map(v => ({
+            ...v, compatibilityScore: calculateCompatibility(me, v)
+        })) : members;
+        const priority = matches.some(v => v.compatibilityScore >= 80);
+        const weight = v => getStableRandom(v.id) + (priority
+            ? (v.compatibilityScore >= 80 ? 0 : 1)
+            : (v.compatibilityScore == null ? 0 : -v.compatibilityScore));
+        const demoOrder = v => /^card-\d+$/.test(v.id) ? Number(v.id.slice(5)) : Infinity;
+        return matches.sort((a,b) => (import.meta.env.MODE === 'sandbox' ? demoOrder(a) - demoOrder(b) : 0)
+            || weight(a) - weight(b));
+    }, [publicProfiles, realVtubers, user]);
     const recommendedCreatorsForCommission = useMemo(() => {
-        const base = [...realVtubers]
+        const base = [...publicProfiles]
             .filter((v) => v.isVerified &&
             !v.isBlacklisted &&
             Array.isArray(v.creatorRoles) &&
@@ -3736,14 +3518,14 @@ const HomePage = ({ navigate, onOpenRules, onOpenUpdates, hasUnreadUpdates, site
             if (candidates[0])
                 picked.push({ ...candidates[0], recommendedRole: role });
         });
-        if (picked.length < 3) {
+        if (picked.length < 4) {
             base
                 .filter((v) => !picked.some((p) => p.id === v.id))
                 .sort((a, b) => getStableRandom(a.id || a.name) - getStableRandom(b.id || b.name))
-                .slice(0, 3 - picked.length)
+                .slice(0, 4 - picked.length)
                 .forEach((v) => picked.push(v));
         }
-        return picked.slice(0, 3);
+        return picked.slice(0, 4);
     }, [realVtubers]);
     const featuredCommissionRequests = useMemo(() => {
         return (homeCommissionRequests || [])
@@ -3811,7 +3593,7 @@ const HomePage = ({ navigate, onOpenRules, onOpenUpdates, hasUnreadUpdates, site
     }, [myHomeProfile]);
     const activeStatuses = useMemo(() => {
         const now = Date.now();
-        const validStatuses = [...realVtubers].filter((v) => {
+        const validStatuses = [...publicProfiles].filter((v) => {
             if (!v.isVerified ||
                 v.isBlacklisted ||
                 v.activityStatus === "sleep" ||
@@ -3825,244 +3607,19 @@ const HomePage = ({ navigate, onOpenRules, onOpenUpdates, hasUnreadUpdates, site
             return now - v.statusMessageUpdatedAt < expireLimit;
         });
         return validStatuses
-            .sort(() => Math.random() - 0.5)
-            .slice(0, 5);
-    }, [realVtubers, statusShuffleSeed]);
-    const MobileMoreCard = ({ onClick, icon, text, subText }) => (React.createElement("div", { className: "flex-shrink-0 w-[60vw] sm:hidden flex flex-col items-center justify-center snap-center bg-[#181B25] border border-dashed border-[#2A2F3D] rounded-2xl p-6 text-center gap-3 active:scale-[0.98] transition-transform", onClick: onClick },
-        React.createElement("div", { className: "w-12 h-12 bg-[#8B5CF6]/15 rounded-full flex items-center justify-center text-[#A78BFA] text-xl" },
-            React.createElement("i", { className: `fa-solid ${icon}` })),
-        React.createElement("div", null,
-            React.createElement("p", { className: "text-[#F8FAFC] font-bold" }, text),
-            React.createElement("p", { className: "text-[10px] text-[#94A3B8] mt-1" }, subText))));
-    const SectionHeader = ({ icon, iconColor = "text-[#8B5CF6]", title, desc, action }) => (React.createElement("div", { className: "flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 text-left" },
-        React.createElement("div", null,
-            React.createElement("h2", { className: "text-2xl md:text-3xl font-extrabold text-[#F8FAFC] flex items-center gap-2" },
-                React.createElement("i", { className: `fa-solid ${icon} ${iconColor}` }),
-                title),
-            desc && React.createElement("p", { className: "text-[#94A3B8] text-sm mt-2 leading-relaxed" }, desc)),
-        action));
-    const GuideCard = ({ icon, title, desc, onClick, color = "#8B5CF6" }) => (React.createElement("button", { onClick: onClick, className: "text-left bg-[#181B25] hover:bg-[#1D2130] border border-[#2A2F3D] rounded-2xl p-5 transition-colors group" },
-        React.createElement("div", { className: "w-11 h-11 rounded-xl flex items-center justify-center mb-4", style: { backgroundColor: `${color}22`, color } },
-            React.createElement("i", { className: `fa-solid ${icon}` })),
-        React.createElement("h3", { className: "text-[#F8FAFC] font-bold mb-1 group-hover:text-white transition-colors" }, title),
-        React.createElement("p", { className: "text-[#94A3B8] text-sm leading-relaxed" }, desc)));
-    const TaskEntryCard = ({ icon, title, desc, cta, onClick, tone = "purple" }) => (React.createElement("button", { type: "button", onClick: onClick, className: `vnexus-task-entry-card vnexus-task-entry-card--${tone}` },
-        React.createElement("div", { className: "vnexus-task-entry-icon" },
-            React.createElement("i", { className: `fa-solid ${icon}` })),
-        React.createElement("div", { className: "vnexus-task-entry-body" },
-            React.createElement("p", { className: "vnexus-task-entry-title" }, title),
-            React.createElement("p", { className: "vnexus-task-entry-desc" }, desc),
-            React.createElement("span", { className: "vnexus-task-entry-cta" },
-                cta,
-                React.createElement("i", { className: "fa-solid fa-arrow-right" })))));
-    return (React.createElement("section", { className: "pt-10 md:pt-14 pb-20 px-4 max-w-6xl mx-auto animate-fade-in-up" },
-        React.createElement("div", { className: "grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] gap-6 items-stretch mb-10" },
-            React.createElement("div", { className: "bg-[#181B25] border border-[#2A2F3D] rounded-2xl p-6 md:p-8 text-center lg:text-left h-full flex flex-col" },
-                React.createElement("div", { className: "inline-flex w-fit px-3 py-1.5 rounded-full bg-[#8B5CF6]/10 border border-[#8B5CF6]/20 text-[#C4B5FD] text-xs font-bold mb-5 mx-auto lg:mx-0" },
-                    React.createElement("span", null, "\u5C08\u70BA VTuber \u6253\u9020\u7684\u806F\u52D5\u8207\u5275\u4F5C\u793E\u7FA4")),
-                React.createElement("h1", { className: "text-3xl md:text-5xl font-black tracking-tight leading-tight text-[#F8FAFC] mb-5" },
-                    React.createElement("span", { className: "block" }, "\u70BA\u4F60\u7684 Vtuber \u751F\u6DAF"),
-                    React.createElement("span", { className: "block" }, "\u52A0\u4E00\u9EDE\u670B\u53CB\uFF01")),
-                React.createElement("p", { className: "text-[#CBD5E1] text-lg md:text-xl leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-3" }, "\u627E\u806F\u52D5\u3001\u767C\u4F01\u5283\u3001\u8A8D\u8B58\u9069\u5408\u4E00\u8D77\u5275\u4F5C\u7684 VTuber\u3002"),
-                React.createElement("p", { className: "text-[#94A3B8] text-sm md:text-base leading-relaxed max-w-2xl mx-auto lg:mx-0" }, "\u5927\u5BB6\u5E73\u6642\u8981\u627E\u806F\u52D5\u5925\u4F34\uFF0C\u662F\u4E0D\u662F\u4E0D\u77E5\u9053\u8A72\u5982\u4F55\u958B\u53E3\uFF0C\u53C8\u4E0D\u6562\u96A8\u4FBF\u79C1\u8A0A\u6015\u6253\u64FE\u5C0D\u65B9\uFF1F\u8A3B\u518A\u4F60\u7684\u540D\u7247\uFF0C\u627E\u5C0B\u4F60\u7684\u5925\u4F34\u5427\uFF01"),
-                React.createElement("p", { className: "text-[#F59E0B] text-xs md:text-sm font-bold mt-5 leading-relaxed max-w-2xl mx-auto lg:mx-0 bg-[#F59E0B]/10 border border-[#F59E0B]/20 rounded-xl px-4 py-3" }, "\u76EE\u524D\u50C5\u958B\u653EYT\u8A02\u95B1\u6216TWITCH\u8FFD\u96A8\u52A0\u8D77\u4F86\u9AD8\u65BC500\u3001\u8FD1\u4E00\u500B\u6708\u6709\u76F4\u64AD\u6D3B\u52D5\u4E4BVtuber\u6216\u7E6A\u5E2B\u3001\u5EFA\u6A21\u5E2B\u3001\u526A\u8F2F\u5E2B\u5247\u7531\u7BA1\u7406\u54E1\u8A8D\u5B9A\uFF0C\u656C\u8ACB\u898B\u8AD2\u3002"),
-                React.createElement("div", { className: "mt-7 space-y-3" },
-                    React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-3 gap-3" },
-                        React.createElement("button", { onClick: () => navigate("dashboard"), className: "h-12 bg-[#8B5CF6]/10 hover:bg-[#8B5CF6]/15 text-[#A78BFA] border border-[#8B5CF6]/40 px-5 rounded-xl font-bold transition-colors flex items-center justify-center whitespace-nowrap" },
-                            React.createElement("i", { className: "fa-solid fa-pen-to-square mr-2" }),
-                            "\u7BA1\u7406\u540D\u7247"),
-                        React.createElement("button", { onClick: onOpenUpdates, className: "relative h-12 bg-[#38BDF8]/12 hover:bg-[#38BDF8]/20 text-[#7DD3FC] border border-[#38BDF8]/30 px-5 rounded-xl font-bold transition-colors flex items-center justify-center whitespace-nowrap" },
-                            React.createElement("i", { className: "fa-solid fa-bullhorn mr-2" }),
-                            "\u6700\u65B0\u6D88\u606F",
-                            hasUnreadUpdates && (React.createElement("span", { className: "absolute -top-1.5 -right-1.5 rounded-full h-3.5 w-3.5 bg-[#EF4444] border border-[#0F111A]" }))),
-                        React.createElement("button", { onClick: onOpenRules, className: "h-12 bg-[#EF4444]/10 hover:bg-[#EF4444]/15 text-[#FCA5A5] border border-[#EF4444]/30 px-5 rounded-xl font-bold transition-colors flex items-center justify-center whitespace-nowrap" },
-                            React.createElement("i", { className: "fa-solid fa-triangle-exclamation mr-2" }),
-                            "\u806F\u52D5\u898F\u7BC4")),
-                    React.createElement("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
-                        React.createElement("button", { onClick: () => goToBulletin ? goToBulletin() : navigate("bulletin"), className: "vnexus-mobile-bulletin-red-nav h-12 bg-rose-600 hover:bg-rose-500 border border-rose-500/50 text-white px-5 rounded-xl font-bold transition-colors flex items-center justify-center whitespace-nowrap shadow-md" },
-                            React.createElement("i", { className: "fa-solid fa-bullhorn mr-2" }),
-                            "\u63EA\u5718\u4F48\u544A\u6B04"),
-                        React.createElement("button", { onClick: goToCommissionRequests, className: "h-12 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white border border-[#8B5CF6]/50 px-5 rounded-xl font-bold transition-colors flex items-center justify-center whitespace-nowrap shadow-md" },
-                            React.createElement("i", { className: "fa-solid fa-clipboard-list mr-2" }),
-                            "\u59D4\u8A17\u4F48\u544A\u6B04")),
-                    React.createElement("button", { type: "button", onClick: handleOpenFeedbackReport, className: "w-full min-h-12 bg-[#22C55E]/10 hover:bg-[#22C55E]/15 text-[#86EFAC] border border-[#22C55E]/30 px-5 py-3 rounded-xl font-bold transition-colors flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 text-center" },
-                        React.createElement("span", null,
-                            React.createElement("i", { className: "fa-solid fa-message mr-2" }),
-                            "\u529F\u80FD\u56DE\u994B\u53CA\u554F\u984C\u56DE\u5831"),
-                        React.createElement("span", { className: "text-[11px] sm:text-xs font-medium text-[#BBF7D0]" }, "\u6709\u4EFB\u4F55\u60F3\u8981\u7684\u529F\u80FD\u6216\u554F\u984C\uFF0C\u8ACB\u76F4\u63A5\u586B\u5BEB\u4E26\u56DE\u5831\u3002")))),
-            React.createElement("div", { className: "bg-[#181B25] border border-[#2A2F3D] rounded-2xl p-6 text-left h-full flex flex-col" },
-                React.createElement("div", null,
-                    React.createElement("p", { className: "text-[#94A3B8] text-xs font-bold tracking-widest uppercase mb-3" }, "Community Snapshot"),
-                    React.createElement("h2", { className: "text-2xl font-extrabold text-[#F8FAFC] mb-2" }, "\u4ECA\u5929\u5C31\u5F9E\u4E00\u5F35\u540D\u7247\u958B\u59CB"),
-                    React.createElement("p", { className: "text-[#94A3B8] text-sm leading-relaxed" }, "\u7BA1\u7406\u540D\u7247\u3001\u586B\u4E0A\u806F\u52D5\u504F\u597D\uFF0C\u518D\u53BB\u770B\u770B\u6700\u8FD1\u6709\u54EA\u4E9B\u5275\u4F5C\u8005\u6B63\u5728\u627E\u4F01\u5283\u5925\u4F34\u3002"),
-                    React.createElement("div", { className: "mt-5 bg-[#11131C] border border-[#2A2F3D] rounded-xl p-4" },
-                        React.createElement("div", { className: "flex items-center justify-between gap-3 mb-3" },
-                            React.createElement("div", null,
-                                React.createElement("p", { className: "text-[#F8FAFC] text-sm font-bold" }, "\u73FE\u5728\u8AB0\u6709\u52D5\u614B\uFF1F"),
-                                React.createElement("p", { className: "text-[#94A3B8] text-[11px] mt-0.5" }, "\u6A58\u5708\u662F\u9650\u52D5\u3001\u7D05\u5708\u662F\u76F4\u64AD\u4E2D\uFF0C\u9EDE\u982D\u50CF\u76F4\u63A5\u770B\u540D\u7247\u3002")),
-                            React.createElement("div", { className: "flex items-center gap-2 flex-shrink-0" },
-                                React.createElement("button", { onClick: onOpenStoryComposer, className: "inline-flex items-center gap-1.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0F111A] px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition-colors whitespace-nowrap" },
-                                    React.createElement("i", { className: "fa-solid fa-plus" }),
-                                    " \u6211\u4E5F\u8981\u767C"),
-                                React.createElement("button", { onClick: () => navigate("status_wall"), className: "text-[11px] font-bold text-[#F59E0B] hover:text-[#FBBF24] transition-colors whitespace-nowrap" }, "\u770B\u5168\u90E8"))),
-                        activeStatuses.length > 0 ? (React.createElement("div", { className: "vnexus-story-strip flex gap-3 overflow-x-auto custom-scrollbar pb-5 items-start", style: STORY_STRIP_STYLE }, activeStatuses.map((v) => {
-                            const isLiveMsg = String(v.statusMessage || "").includes("🔴");
-                            const openStoryProfile = () => {
-                                setSelectedVTuber(v);
-                                navigate(`profile/${v.id}`);
-                            };
-                            return (React.createElement("div", { key: `home-story-${v.id}`, className: "vnexus-story-item flex-shrink-0 w-20 text-center group", style: STORY_ITEM_STYLE, title: v.statusMessage },
-                                React.createElement("button", { type: "button", onClick: openStoryProfile, className: "vnexus-story-avatar-button block w-full", "aria-label": `查看 ${v.name || "VTuber"} 的名片` },
-                                    React.createElement("div", { className: `w-12 h-12 mx-auto rounded-full p-[2px] ${isLiveMsg ? "bg-[#EF4444]" : "bg-[#F59E0B]"}` },
-                                        React.createElement("div", { className: "w-full h-full rounded-full bg-[#11131C] p-[2px]" },
-                                            React.createElement("img", { src: sanitizeUrl(v.avatar), className: "w-full h-full rounded-full object-cover bg-[#1D2130]", onError: (e) => { applyVnexusImageFallback(e.currentTarget); }, alt: v.name || "VTuber" })))),
-                                React.createElement("button", { type: "button", onClick: openStoryProfile, className: "vnexus-story-name-button group-hover:text-[#F59E0B] transition-colors", style: STORY_NAME_BUTTON_STYLE },
-                                    React.createElement("span", { className: "vnexus-story-primary-line", style: STORY_PRIMARY_LINE_STYLE }, getStoryCircleNameText(v, "VTuber")),
-                                    React.createElement("span", { className: "vnexus-story-secondary-line", style: STORY_SECONDARY_LINE_STYLE }, getStoryCirclePreviewText(v, "動態")))));
-                        }))) : (React.createElement("button", { onClick: () => navigate("status_wall"), className: "w-full text-left bg-[#181B25] hover:bg-[#1D2130] border border-dashed border-[#2A2F3D] rounded-xl px-3 py-3 transition-colors" },
-                            React.createElement("p", { className: "text-[#F8FAFC] text-sm font-bold" }, "\u9084\u6C92\u6709\u4EBA\u767C\u52D5\u614B"),
-                            React.createElement("p", { className: "text-[#94A3B8] text-xs mt-1" }, "\u53BB 24H \u52D5\u614B\u7246\u767C\u4E00\u53E5\u8A71\uFF0C\u8B93\u5927\u5BB6\u66F4\u5BB9\u6613\u770B\u898B\u4F60\u3002"))))),
-                React.createElement("div", { className: "grid grid-cols-3 gap-2 sm:gap-3 mt-auto pt-6" },
-                    React.createElement("div", { className: "bg-[#11131C] border border-[#2A2F3D] rounded-xl px-2 sm:px-4 py-3 text-center" },
-                        React.createElement("p", { className: "text-[#94A3B8] text-[10px] sm:text-xs font-bold mb-1" }, "VTUBER\u4EBA\u6578"),
-                        React.createElement("p", { className: "text-xl sm:text-2xl font-black text-[#22C55E]" },
-                            registeredCount !== null ? React.createElement(AnimatedCounter, { value: registeredCount }) : React.createElement("i", { className: "fa-solid fa-spinner fa-spin text-lg" }),
-                            React.createElement("span", { className: "text-[10px] sm:text-sm text-[#94A3B8] ml-1" }, "\u4F4D"))),
-                    React.createElement("div", { className: "bg-[#11131C] border border-[#2A2F3D] rounded-xl px-2 sm:px-4 py-3 text-center" },
-                        React.createElement("p", { className: "text-[#94A3B8] text-[10px] sm:text-xs font-bold mb-1" }, "\u5DF2\u6210\u529F\u4FC3\u6210\u806F\u52D5"),
-                        React.createElement("p", { className: "text-xl sm:text-2xl font-black text-[#38BDF8]" },
-                            !isLoadingCollabs ? React.createElement(AnimatedCounter, { value: completedCollabsCount }) : React.createElement("i", { className: "fa-solid fa-spinner fa-spin text-lg" }),
-                            React.createElement("span", { className: "text-[10px] sm:text-sm text-[#94A3B8] ml-1" }, "\u6B21"))),
-                    React.createElement("div", { className: "bg-[#11131C] border border-[#2A2F3D] rounded-xl px-2 sm:px-4 py-3 text-center" },
-                        React.createElement("p", { className: "text-[#94A3B8] text-[10px] sm:text-xs font-bold mb-1" }, "\u7DB2\u7AD9\u7E3D\u700F\u89BD\u4EBA\u6B21"),
-                        React.createElement("p", { className: "text-xl sm:text-2xl font-black text-[#8B5CF6]" }, siteStats?.pageViews !== null ? React.createElement(AnimatedCounter, { value: siteStats.pageViews }) : React.createElement("i", { className: "fa-solid fa-spinner fa-spin text-lg" })))))),
-        React.createElement("div", { className: "vnexus-home-task-section", "aria-label": "首頁快速任務入口" },
-            React.createElement("div", { className: "vnexus-home-task-heading" },
-                React.createElement("p", { className: "vnexus-home-task-eyebrow" }, "Start Here"),
-                React.createElement("h2", null, "你今天想做什麼？"),
-                React.createElement("p", null, "依照目的快速前往對應功能，不用先研究每個分頁怎麼用。")),
-            React.createElement("div", { className: "vnexus-home-task-grid" },
-                React.createElement(TaskEntryCard, { tone: "green", icon: "fa-user-group", title: "我要找聯動夥伴", desc: "查看 VTuber 名片、時段與興趣，找到適合一起開台或企劃的人。", cta: "進入尋找 VTuber 夥伴", onClick: () => navigate("grid") }),
-                React.createElement(TaskEntryCard, { tone: "rose", icon: "fa-bullhorn", title: "我要揪團 / 找人合作", desc: "發布招募企劃，讓有興趣的人直接表達意願並加入討論。", cta: "進入揪團佈告欄", onClick: () => goToBulletin ? goToBulletin() : navigate("bulletin") }),
-                React.createElement(TaskEntryCard, { tone: "purple", icon: "fa-palette", title: "我想找繪師/建模師/剪輯師", desc: "瀏覽繪師、建模師、剪輯師的接案資訊與作品集，先找到適合的創作者。", cta: "進入技術專區", onClick: () => navigate("commissions") }),
-                React.createElement(TaskEntryCard, { tone: "sky", icon: "fa-clipboard-list", title: "我要接案 / 找案源 / 發布委託", desc: "發布自己的委託需求，或查看最新案源並送出接案意願。", cta: "進入委託佈告欄", onClick: goToCommissionRequests }))),
-        React.createElement("div", { className: "mt-10 pt-10 border-t border-[#2A2F3D] w-full animate-fade-in-up" },
-            React.createElement(SectionHeader, { icon: "fa-bullhorn", iconColor: "text-[#8B5CF6]", title: "\u6700\u8FD1\u63EA\u5718", desc: "\u6B63\u5728\u5C0B\u627E\u5925\u4F34\u7684\u4F01\u5283\uFF0C\u6216\u8A31\u5C31\u6709\u4F60\u611F\u8208\u8DA3\u7684\u3002", action: React.createElement("button", { onClick: goToBulletin, className: "hidden sm:flex bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 rounded-xl font-bold transition-colors items-center gap-2 whitespace-nowrap" },
-                    "\u627E\u770B\u770B\u8AB0\u5728\u63EA\u5718 ",
-                    React.createElement("i", { className: "fa-solid fa-arrow-right" })) }),
-            randomBulletins.length > 0 ? (React.createElement("div", { className: "flex items-stretch overflow-x-auto pb-6 gap-4 snap-x snap-mandatory md:grid md:grid-cols-3 md:overflow-visible custom-scrollbar" },
-                randomBulletins.map((b) => (React.createElement("div", { key: b.id, className: "flex-shrink-0 w-[85vw] md:w-auto snap-center text-left h-full" },
-                    React.createElement(BulletinCard, { b: b, user: user, isVerifiedUser: isVerifiedUser, onNavigateProfile: onNavigateProfile, onApply: onApply, currentView: "home", onViewMore: goToBulletin })))),
-                React.createElement(MobileMoreCard, { onClick: goToBulletin, icon: "fa-bullhorn", text: "\u67E5\u770B\u66F4\u591A\u62DB\u52DF", subText: "\u5C0B\u627E\u9069\u5408\u4F60\u7684\u806F\u52D5\u4F01\u5283" }))) : (React.createElement("div", { className: "text-center py-12 px-6 bg-[#181B25] rounded-2xl border border-[#2A2F3D]" },
-                React.createElement("p", { className: "text-[#F8FAFC] font-bold text-lg" }, "\u9084\u6C92\u6709\u63EA\u5718\u4F01\u5283"),
-                React.createElement("p", { className: "text-[#94A3B8] text-sm mt-2" }, "\u6210\u70BA\u7B2C\u4E00\u500B\u767C\u4E00\u500B\u62DB\u52DF\u4F01\u5283\u7684\u4EBA\u5427\uFF0C\u8B93\u5176\u4ED6 VTuber \u77E5\u9053\u4F60\u6B63\u5728\u627E\u5925\u4F34\u3002"),
-                React.createElement("button", { onClick: goToBulletin, className: "mt-5 inline-flex items-center justify-center bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 rounded-xl font-bold transition-colors" }, "\u767C\u4E00\u500B\u62DB\u52DF\u4F01\u5283")))),
-        React.createElement("div", { className: "mt-10 pt-10 border-t border-[#2A2F3D] w-full animate-fade-in-up" },
-            React.createElement(SectionHeader, { icon: "fa-clipboard-list", iconColor: "text-[#8B5CF6]", title: "\u59D4\u8A17\u4F48\u544A\u6B04", desc: "\u770B\u770B\u6700\u8FD1\u6709\u54EA\u4E9B\u59D4\u8A17\u9700\u6C42\u6B63\u5728\u5C0B\u627E\u7E6A\u5E2B\u3001\u5EFA\u6A21\u5E2B\u6216\u526A\u8F2F\u5E2B\uFF0C\u63A5\u6848\u524D\u5148\u78BA\u8A8D\u9700\u6C42\u8207\u9810\u7B97\u3002", action: React.createElement("button", { onClick: goToCommissionRequests, className: "hidden sm:flex bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 rounded-xl font-bold transition-colors items-center gap-2 whitespace-nowrap" },
-                    "\u67E5\u770B\u5168\u90E8\u59D4\u8A17 ",
-                    React.createElement("i", { className: "fa-solid fa-arrow-right" })) }),
-            featuredCommissionRequests.length > 0 ? (React.createElement("div", { className: "flex items-stretch overflow-x-auto pb-6 gap-4 snap-x snap-mandatory md:grid md:grid-cols-3 md:overflow-visible custom-scrollbar" },
-                featuredCommissionRequests.map((r) => {
-                    const author = realVtubers.find((v) => v.id === r.userId);
-                    const styles = Array.isArray(r.styles) ? r.styles.filter((style) => style !== REQUEST_STYLE_OTHER).slice(0, 3) : [];
-                    const applicants = Array.isArray(r.applicants) ? r.applicants : [];
-                    return (React.createElement("article", { key: `home-commission-request-${r.id}`, className: "flex-shrink-0 w-[85vw] md:w-auto snap-center bg-[#181B25] border border-[#2A2F3D] rounded-2xl p-5 text-left hover:bg-[#1D2130] transition-colors h-full flex flex-col" },
-                        React.createElement("div", { className: "flex items-start justify-between gap-3 mb-4" },
-                            React.createElement("div", { className: "flex items-center gap-3 min-w-0" },
-                                React.createElement("img", { src: sanitizeUrl(author?.avatar || "https://api.dicebear.com/7.x/avataaars/svg?seed=Anon"), alt: author?.name || "發案者", className: "w-11 h-11 rounded-xl object-cover bg-[#1D2130] border border-[#2A2F3D] flex-shrink-0", onError: (e) => { applyVnexusImageFallback(e.currentTarget); } }),
-                                React.createElement("div", { className: "min-w-0" },
-                                    React.createElement("p", { className: "text-[#F8FAFC] font-bold truncate" }, author?.name || "匿名發案者"),
-                                    React.createElement("p", { className: "text-[#94A3B8] text-xs" }, formatTime(r.createdAt)))),
-                            React.createElement("span", { className: "flex-shrink-0 bg-[#8B5CF6]/15 text-[#C4B5FD] border border-[#8B5CF6]/30 text-xs font-extrabold px-2.5 py-1 rounded-full" }, r.requestType || "委託")),
-                        React.createElement("h3", { className: "text-[#F8FAFC] text-lg font-extrabold mb-2 line-clamp-2" }, r.title || "未命名委託需求"),
-                        React.createElement("p", { className: "text-[#94A3B8] text-sm leading-relaxed line-clamp-3 mb-4 flex-1" }, r.description || "發案者尚未填寫詳細需求。"),
-                        React.createElement("div", { className: "flex flex-wrap gap-2 mb-4" },
-                            React.createElement("span", { className: "bg-[#38BDF8]/10 text-[#7DD3FC] border border-[#38BDF8]/25 rounded-full px-2.5 py-1 text-xs font-bold" }, r.budgetRange || "預算可討論"),
-                            React.createElement("span", { className: "bg-[#11131C] text-[#CBD5E1] border border-[#2A2F3D] rounded-full px-2.5 py-1 text-xs font-bold" }, r.deadline ? formatDateOnly(r.deadline) : "日期可討論"),
-                            styles.map((style) => React.createElement("span", { key: `${r.id}-${style}`, className: "bg-[#8B5CF6]/10 text-[#C4B5FD] border border-[#8B5CF6]/25 rounded-full px-2.5 py-1 text-xs font-bold" }, style))),
-                        React.createElement("div", { className: "flex items-center justify-between gap-3 pt-4 border-t border-[#2A2F3D]" },
-                            React.createElement("p", { className: "text-xs text-[#94A3B8]" },
-                                "\u63D0\u6848 ",
-                                React.createElement("span", { className: "text-[#38BDF8] font-bold" },
-                                    applicants.length,
-                                    "/5")),
-                            React.createElement("button", { onClick: goToCommissionRequests, className: "text-sm font-extrabold text-[#A78BFA] hover:text-[#C4B5FD] transition-colors" },
-                                "\u524D\u5F80\u67E5\u770B ",
-                                React.createElement("i", { className: "fa-solid fa-arrow-right ml-1" })))));
-                }),
-                React.createElement(MobileMoreCard, { onClick: goToCommissionRequests, icon: "fa-clipboard-list", text: "\u67E5\u770B\u5168\u90E8\u59D4\u8A17", subText: "\u524D\u5F80\u59D4\u8A17\u4F48\u544A\u6B04\u63A5\u6848" }))) : (React.createElement("div", { className: "text-center py-12 px-6 bg-[#181B25] rounded-2xl border border-[#2A2F3D]" },
-                React.createElement("p", { className: "text-[#F8FAFC] font-bold text-lg" }, "\u76EE\u524D\u9084\u6C92\u6709\u516C\u958B\u59D4\u8A17\u9700\u6C42"),
-                React.createElement("p", { className: "text-[#94A3B8] text-sm mt-2" }, "\u6709\u7E6A\u5716\u3001\u5EFA\u6A21\u6216\u526A\u8F2F\u9700\u6C42\u6642\uFF0C\u53EF\u4EE5\u76F4\u63A5\u767C\u5E03\u5230\u59D4\u8A17\u4F48\u544A\u6B04\u3002"),
-                React.createElement("button", { onClick: goToCommissionRequests, className: "mt-5 inline-flex items-center justify-center bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-5 py-2.5 rounded-xl font-bold transition-colors" }, "\u524D\u5F80\u59D4\u8A17\u4F48\u544A\u6B04")))),
-        React.createElement("div", { className: "mt-10 pt-10 border-t border-[#2A2F3D] w-full" },
-            React.createElement(SectionHeader, { icon: "fa-calendar-check", iconColor: "text-[#38BDF8]", title: "\u5373\u5C07\u806F\u52D5", desc: "\u770B\u770B\u6709\u54EA\u4E9B VTuber \u5373\u5C07\u5C55\u958B\u5408\u4F5C\uFF0C\u4E5F\u53EF\u4EE5\u5F9E\u4E2D\u8A8D\u8B58\u65B0\u5925\u4F34\u3002", action: React.createElement("button", { onClick: () => navigate("collabs"), className: "hidden sm:flex bg-[#181B25] hover:bg-[#1D2130] text-[#F8FAFC] px-5 py-2.5 rounded-xl font-bold border border-[#2A2F3D] transition-colors items-center gap-2 whitespace-nowrap" },
-                    "\u5B8C\u6574\u806F\u52D5\u8868 ",
-                    React.createElement("i", { className: "fa-solid fa-arrow-right text-[#38BDF8]" })) }),
-            randomCollabs.length > 0 ? (React.createElement("div", { className: "flex overflow-x-auto pb-6 gap-4 snap-x snap-mandatory md:grid md:grid-cols-2 md:overflow-visible custom-scrollbar max-w-5xl mx-auto w-full" },
-                randomCollabs.map((c) => (React.createElement("div", { key: c.id, className: "flex-shrink-0 w-[85vw] md:w-auto snap-center text-left h-full" },
-                    React.createElement(CollabCard, { c: c, isLive: c.startTimestamp &&
-                            currentTime >= c.startTimestamp &&
-                            currentTime <= c.startTimestamp + 2 * 60 * 60 * 1000, vtuber: realVtubers.find((v) => v.id === c.userId), realVtubers: realVtubers, onNavigateProfile: (vt) => {
-                            setSelectedVTuber(vt);
-                            navigate(`profile/${vt.id}`);
-                        }, onShowParticipants: onShowParticipants })))),
-                React.createElement(MobileMoreCard, { onClick: () => navigate("collabs"), icon: "fa-calendar-check", text: "\u67E5\u770B\u5B8C\u6574\u806F\u52D5\u8868", subText: "\u638C\u63E1\u6240\u6709\u5373\u5C07\u5230\u4F86\u7684\u76F4\u64AD" }))) : (React.createElement("div", { className: "text-center py-12 px-6 bg-[#181B25] rounded-2xl border border-[#2A2F3D] max-w-4xl mx-auto" },
-                React.createElement("p", { className: "text-[#F8FAFC] font-bold text-lg" }, "\u9084\u6C92\u6709\u5373\u5C07\u516C\u958B\u7684\u806F\u52D5\u884C\u7A0B"),
-                React.createElement("p", { className: "text-[#94A3B8] text-sm mt-2" }, "\u5B89\u6392\u597D\u5408\u4F5C\u5F8C\uFF0C\u628A\u5F85\u6A5F\u5BA4\u653E\u4E0A\u4F86\uFF0C\u5927\u5BB6\u5C31\u80FD\u4E00\u8D77\u4F86\u652F\u6301\u3002"),
-                React.createElement("button", { onClick: () => navigate("collabs"), className: "mt-5 inline-flex items-center justify-center bg-[#181B25] hover:bg-[#1D2130] text-[#F8FAFC] px-5 py-2.5 rounded-xl font-bold border border-[#2A2F3D] transition-colors" }, "\u67E5\u770B\u806F\u52D5\u8868")))),
-        recommendedVtubers.length > 0 && (React.createElement("div", { className: "mt-10 pt-10 border-t border-[#2A2F3D] w-full animate-fade-in-up" },
-            React.createElement(SectionHeader, { icon: "fa-user-group", iconColor: "text-[#22C55E]", title: "\u4ECA\u65E5\u6D3B\u8E8D\u5275\u4F5C\u8005", desc: "\u5148\u770B\u770B\u6700\u8FD1\u9069\u5408\u8A8D\u8B58\u7684\u5275\u4F5C\u8005\uFF0C\u5F9E\u4E00\u5F35\u540D\u7247\u958B\u59CB\u627E\u5230\u806F\u52D5\u53EF\u80FD\u3002", action: React.createElement("button", { onClick: () => navigate("grid"), className: "hidden sm:flex bg-[#181B25] hover:bg-[#1D2130] text-[#F8FAFC] px-5 py-2.5 rounded-xl font-bold border border-[#2A2F3D] transition-colors items-center gap-2 whitespace-nowrap" },
-                    "\u63A2\u7D22\u66F4\u591A ",
-                    React.createElement("i", { className: "fa-solid fa-arrow-right text-[#38BDF8]" })) }),
-            React.createElement("div", { className: "flex items-stretch overflow-x-auto pb-6 gap-4 snap-x snap-mandatory sm:grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-5 sm:overflow-visible custom-scrollbar" },
-                recommendedVtubers.map((v) => (React.createElement("div", { key: v.id, className: "flex-shrink-0 w-[75vw] sm:w-auto snap-center text-left h-auto" },
-                    React.createElement(VTuberCard, { v: v, onSelect: () => {
-                            setSelectedVTuber(v);
-                            navigate(`profile/${v.id}`);
-                        }, onDislike: () => { } })))),
-                React.createElement("div", { className: "flex-shrink-0 w-[60vw] sm:hidden" },
-                    React.createElement(MobileMoreCard, { onClick: () => navigate("grid"), icon: "fa-magnifying-glass", text: "\u63A2\u7D22\u66F4\u591A\u5275\u4F5C\u8005", subText: "\u67E5\u770B\u5B8C\u6574 VTuber \u540D\u55AE" }))))),
-        recommendedCreatorsForCommission.length > 0 && (React.createElement("div", { className: "mt-10 pt-10 border-t border-[#2A2F3D] w-full" },
-            React.createElement(SectionHeader, { icon: "fa-palette", iconColor: "text-[#38BDF8]", title: "\u63A8\u85A6\u7E6A\u5E2B / \u5EFA\u6A21\u5E2B / \u526A\u8F2F\u5E2B", desc: "\u770B\u770B\u53EF\u4EE5\u59D4\u8A17\u6216\u5408\u4F5C\u7684\u5275\u4F5C\u8005\uFF0C\u5148\u5F9E\u4F5C\u54C1\u8207\u540D\u7247\u958B\u59CB\u8A8D\u8B58\u3002", action: React.createElement("button", { onClick: () => navigate("commissions"), className: "hidden sm:flex bg-[#181B25] hover:bg-[#1D2130] text-[#F8FAFC] px-5 py-2.5 rounded-xl font-bold border border-[#2A2F3D] transition-colors items-center gap-2 whitespace-nowrap" },
-                    "\u67E5\u770B\u59D4\u8A17\u5C08\u5340 ",
-                    React.createElement("i", { className: "fa-solid fa-arrow-right text-[#38BDF8]" })) }),
-            React.createElement("div", { className: "flex items-stretch overflow-x-auto pb-6 gap-4 snap-x snap-mandatory md:grid md:grid-cols-3 md:overflow-visible custom-scrollbar" },
-                recommendedCreatorsForCommission.map((v) => (React.createElement("div", { key: `home-commission-${v.id}`, className: "flex-shrink-0 w-[85vw] md:w-auto snap-center bg-[#181B25] border border-[#2A2F3D] rounded-2xl overflow-hidden text-left hover:bg-[#1D2130] transition-colors h-full" },
-                    React.createElement("button", { onClick: () => {
-                            setSelectedVTuber(v);
-                            navigate(`profile/${v.id}`);
-                        }, className: "block w-full text-left" },
-                        React.createElement("div", { className: "h-36 bg-[#11131C] overflow-hidden" }, v.banner ? (React.createElement("img", { src: sanitizeUrl(v.banner), alt: v.name || "creator", className: "vnexus-critical-avatar-img w-full h-full object-cover", onError: (e) => { applyVnexusImageFallback(e.currentTarget); } })) : (React.createElement("div", { className: "w-full h-full bg-[#1D2130]" }))),
-                        React.createElement("div", { className: "p-4" },
-                            React.createElement("div", { className: "flex items-center gap-3 mb-3" },
-                                React.createElement("img", { src: sanitizeUrl(v.avatar), alt: v.name || "creator", className: "w-12 h-12 rounded-xl object-cover bg-[#1D2130] border border-[#2A2F3D]", onError: (e) => { applyVnexusImageFallback(e.currentTarget); } }),
-                                React.createElement("div", { className: "min-w-0" },
-                                    React.createElement("h3", { className: "text-[#F8FAFC] font-extrabold truncate" }, v.name || "未命名創作者"),
-                                    React.createElement("div", { className: "flex flex-wrap gap-1 mt-1" }, (v.creatorRoles || []).slice(0, 2).map((role) => (React.createElement("span", { key: role, className: "text-[10px] font-bold text-[#38BDF8] bg-[#38BDF8]/10 border border-[#38BDF8]/25 rounded-full px-2 py-0.5" }, role)))))),
-                            React.createElement("p", { className: "text-[#94A3B8] text-sm line-clamp-2 leading-relaxed min-h-[2.5rem]" }, v.description || "這位創作者還沒有填寫作品介紹，先看看名片認識一下。")))))),
-                React.createElement(MobileMoreCard, { onClick: goToCommissionRequests, icon: "fa-palette", text: "\u67E5\u770B\u59D4\u8A17\u5C08\u5340", subText: "\u627E\u7E6A\u5E2B\u3001\u5EFA\u6A21\u5E2B\u8207\u526A\u8F2F\u5E2B" })))),
-        React.createElement("div", { className: "mt-10 pt-10 border-t border-[#2A2F3D] w-full animate-fade-in-up" },
-            React.createElement(SectionHeader, { icon: "fa-compass", iconColor: "text-[#F59E0B]", title: "\u7B2C\u4E00\u6B21\u4F86 V-Nexus\uFF1F", desc: "\u7167\u8457\u9019\u56DB\u6B65\u8D70\uFF0C\u66F4\u5BB9\u6613\u627E\u5230\u9069\u5408\u4E00\u8D77\u5275\u4F5C\u7684\u5925\u4F34\u3002" }),
-            React.createElement("div", { className: "bg-[#181B25] border border-[#2A2F3D] rounded-2xl p-5 md:p-6 mb-5 text-left" },
-                React.createElement("div", { className: "flex flex-col md:flex-row md:items-center justify-between gap-5" },
-                    React.createElement("div", { className: "min-w-0 flex-1" },
-                        React.createElement("p", { className: "text-[#94A3B8] text-xs font-bold tracking-widest uppercase mb-2" }, "Profile onboarding"),
-                        React.createElement("h3", { className: "text-[#F8FAFC] text-xl font-extrabold mb-2" },
-                            "\u4F60\u7684 V-Nexus \u540D\u7247\u5B8C\u6210\u5EA6 ",
-                            onboardingState.percent,
-                            "%"),
-                        React.createElement("div", { className: "h-2.5 bg-[#11131C] border border-[#2A2F3D] rounded-full overflow-hidden max-w-xl" },
-                            React.createElement("div", { className: "h-full bg-[#8B5CF6] transition-all duration-300", style: { width: `${onboardingState.percent}%` } })),
-                        React.createElement("p", { className: "text-[#94A3B8] text-sm mt-3 leading-relaxed" }, "\u5B8C\u6210\u540D\u7247\u3001\u806F\u52D5\u985E\u578B\u8207\u53EF\u806F\u52D5\u6642\u6BB5\u5F8C\uFF0C\u5176\u4ED6\u5275\u4F5C\u8005\u6703\u66F4\u5BB9\u6613\u5224\u65B7\u662F\u5426\u9069\u5408\u9080\u8ACB\u4F60\u3002")),
-                    React.createElement("div", { className: "flex flex-wrap gap-2 md:justify-end" },
-                        React.createElement("button", { onClick: () => navigate("dashboard"), className: `px-3 py-2 rounded-xl text-sm font-bold border transition-colors whitespace-nowrap ${onboardingState.hasAvatar ? "bg-[#22C55E]/10 text-[#86EFAC] border-[#22C55E]/25" : "bg-[#11131C] text-[#F8FAFC] border-[#2A2F3D] hover:bg-[#1D2130]"}` }, onboardingState.hasAvatar ? "已補上頭像" : "補上頭像"),
-                        React.createElement("button", { onClick: () => navigate("dashboard"), className: `px-3 py-2 rounded-xl text-sm font-bold border transition-colors whitespace-nowrap ${onboardingState.hasSchedule ? "bg-[#22C55E]/10 text-[#86EFAC] border-[#22C55E]/25" : "bg-[#11131C] text-[#F8FAFC] border-[#2A2F3D] hover:bg-[#1D2130]"}` }, onboardingState.hasSchedule ? "已填寫時段" : "填寫聯動時段"),
-                        React.createElement("button", { onClick: () => navigate("dashboard"), className: `px-3 py-2 rounded-xl text-sm font-bold border transition-colors whitespace-nowrap ${onboardingState.hasTags ? "bg-[#22C55E]/10 text-[#86EFAC] border-[#22C55E]/25" : "bg-[#11131C] text-[#F8FAFC] border-[#2A2F3D] hover:bg-[#1D2130]"}` }, onboardingState.hasTags ? "已新增標籤" : "新增常玩遊戲")))),
-            React.createElement("div", { className: "grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" },
-                React.createElement(GuideCard, { icon: "fa-id-card", title: "Step 1\uFF1A\u7BA1\u7406\u540D\u7247", desc: "\u5148\u8B93\u5927\u5BB6\u77E5\u9053\u4F60\u662F\u8AB0\u3001\u5E38\u73A9\u4EC0\u9EBC\u3001\u60F3\u627E\u54EA\u7A2E\u806F\u52D5\u3002", onClick: () => navigate("dashboard"), color: "#8B5CF6" }),
-                React.createElement(GuideCard, { icon: "fa-gamepad", title: "Step 2\uFF1A\u9078\u64C7\u806F\u52D5\u985E\u578B", desc: "\u9078\u597D\u60F3\u627E\u7684\u5408\u4F5C\u5167\u5BB9\uFF0C\u8B93\u9069\u5408\u7684\u4EBA\u66F4\u5BB9\u6613\u627E\u5230\u4F60\u3002", onClick: () => navigate("dashboard"), color: "#38BDF8" }),
-                React.createElement(GuideCard, { icon: "fa-calendar-days", title: "Step 3\uFF1A\u586B\u5BEB\u53EF\u806F\u52D5\u6642\u6BB5", desc: "\u6E05\u695A\u6A19\u793A\u6642\u9593\uFF0C\u53EF\u4EE5\u6E1B\u5C11\u4F86\u56DE\u8A62\u554F\uFF0C\u4E5F\u66F4\u5BB9\u6613\u6210\u529F\u7D04\u5230\u3002", onClick: () => navigate("dashboard"), color: "#F59E0B" }),
-                React.createElement(GuideCard, { icon: "fa-magnifying-glass", title: "Step 4\uFF1A\u958B\u59CB\u5C0B\u627EVTuber", desc: "\u770B\u770B\u8FD1\u671F\u6D3B\u8E8D\u7684\u4EBA\u3001\u62DB\u52DF\u4F01\u5283\uFF0C\u5F9E\u4E00\u500B\u8F15\u9B06\u7684\u9080\u8ACB\u958B\u59CB\u3002", onClick: () => navigate("grid"), color: "#22C55E" }))),
+            .sort((a,b)=>Number(b.statusMessage.includes('🔴'))-Number(a.statusMessage.includes('🔴')) ||
+                (statusShuffleSeed ? b.statusMessageUpdatedAt-a.statusMessageUpdatedAt : 0))
+            .slice(0, 24);
+    }, [publicProfiles, statusShuffleSeed, currentTime]);
+    return (React.createElement("section", { className: "nh-home" },
+        React.createElement(HeroHome, {
+            profiles: publicProfiles, partners: recommendedVtubers, creators: recommendedCreatorsForCommission,
+            open: onNavigateProfile, navigate, onCreateBulletin, seen, formatSchedule,
+            stories:activeStatuses, compose:onOpenStoryComposer, shuffle:handleShuffleStatus,
+            updates:onOpenUpdates, unread:hasUnreadUpdates, rules:onOpenRules, feedback:handleOpenFeedbackReport,
+            stats:[["公開名片",publicProfiles.length],["已促成聯動",completedCollabsCount],["總瀏覽人次",siteStats?.pageViews]],
+            teams,renderTeam,user,onlineCount,requests:featuredCommissionRequests,events:randomCollabs,progress:onboardingState,viewApplicants
+        }),
         isFeedbackModalOpen && (React.createElement("div", { className: "fixed inset-0 z-[2147483647] flex items-start justify-center px-4 pt-4 sm:pt-8 pb-6 bg-black/75 backdrop-blur-sm overflow-y-auto", onClick: () => !isSubmittingFeedback && setIsFeedbackModalOpen(false) },
             React.createElement("form", { onSubmit: handleFeedbackSubmit, className: "w-full max-w-lg mt-0 sm:mt-2 bg-[#11131C] border border-[#2A2F3D] rounded-2xl shadow-sm overflow-hidden max-h-[calc(100dvh-2rem)] overflow-y-auto", onClick: (e) => e.stopPropagation() },
                 React.createElement("div", { className: "px-5 py-4 border-b border-[#2A2F3D] bg-[#181B25] flex items-center justify-between gap-3" },
@@ -4221,8 +3778,26 @@ massEmailLog, feedbackReports = [], onUpdateFeedbackReport, onDeleteFeedbackRepo
     const sortedFeedbackReports = [...(Array.isArray(feedbackReports) ? feedbackReports : [])]
         .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
     const openFeedbackCount = sortedFeedbackReports.filter((r) => r.status !== "resolved").length;
-    const [isRejectedExpanded, setIsRejectedExpanded] = useState(false);
-    const [activeTab, setActiveTab] = useState("vtubers");
+    const [isRejectedExpanded, setIsRejectedExpanded] = useState(true);
+    const [activeTab, setActiveTab] = useState("overview");
+    const [memberTab, setMemberTab] = useState("pending");
+    const [detail, setDetail] = useState(null);
+    const [postDraft, setPostDraft] = useState({title: "", content: ""});
+    const [savedDrafts, setSavedDrafts] = useState({});
+    const openReview = (id, reject = false) => setDetail({type: "vtubers", id, reject});
+    const saveAdminDraft = (kind, title, content) => {
+        if (!title.trim() && !content.trim()) return showToast("請先填寫草稿");
+        setSavedDrafts(old => ({ ...old, [kind]: { title, content } }));
+        showToast("草稿已暫存在本次後台，離開後台後會清除");
+    };
+    const readAdminDraft = (kind) => {
+        const draft = savedDrafts[kind];
+        if (!draft) return;
+        if (kind === "mail") {
+            setAdminEmailSubject(draft.title);
+            setAdminEmailBody(draft.content);
+        } else setPostDraft(draft);
+    };
     const [newCollab, setNewCollab] = useState({
         dateTime: "",
         title: "",
@@ -4232,6 +3807,14 @@ massEmailLog, feedbackReports = [], onUpdateFeedbackReport, onDeleteFeedbackRepo
     });
     const [editRules, setEditRules] = useState(rules);
     const [editTips, setEditTips] = useState(tips);
+    // Settings can arrive after the page mounts. Preserve in-progress edits.
+    const savedSettings = useRef({ rules, tips });
+    useEffect(() => {
+        const old = savedSettings.current;
+        setEditRules(value => value === old.rules ? rules : value);
+        setEditTips(value => value === old.tips ? tips : value);
+        savedSettings.current = { rules, tips };
+    }, [rules, tips]);
     const [editingVtuber, setEditingVtuber] = useState(null);
     const handleMassCleanupChat = async () => {
         if (!confirm("確定要刪除全站所有 7 天前的對話紀錄嗎？"))
@@ -4369,29 +3952,23 @@ massEmailLog, feedbackReports = [], onUpdateFeedbackReport, onDeleteFeedbackRepo
         }
     };
     return (React.createElement(React.Fragment, null,
-        React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-8 relative animate-fade-in-up" },
-            React.createElement("div", { className: "text-center mb-8" },
-                React.createElement("h2", { className: "text-3xl font-extrabold text-[#EF4444] mb-2" },
-                    React.createElement("i", { className: "fa-solid fa-shield-halved mr-3" }),
-                    "\u8D85\u7D1A\u7BA1\u7406\u54E1\u4E2D\u5FC3")),
-            React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-4 mb-6" }, [
-                { id: "vtubers", icon: "fa-address-card", label: "名片與審核" },
-                { id: "bulletins", icon: "fa-bullhorn", label: "招募管理" },
-                { id: "collabs", icon: "fa-broadcast-tower", label: "時間表" },
-                { id: "updates", icon: "fa-newspaper", label: "發布消息" },
-                { id: 'articles', icon: 'fa-book-open', label: '寶典審核' },
-                { id: "feedback", icon: "fa-message", label: "功能回饋" },
-                { id: "settings", icon: "fa-gear", label: "設定規範" },
-            ].map((t) => (React.createElement("button", { key: t.id, onClick: () => setActiveTab(t.id), className: `px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap flex items-center gap-2 ${activeTab === t.id ? "bg-[#EF4444] text-white shadow-sm" : "bg-[#181B25] text-[#94A3B8] hover:bg-[#1D2130]"}` },
-                React.createElement("i", { className: `fa-solid ${t.icon}` }),
-                " ",
-                t.label,
-                t.id === "vtubers" && pendingVtubers.length > 0 && (React.createElement("span", { className: "bg-white text-red-600 px-2 py-0.5 rounded-full text-xs ml-1" }, pendingVtubers.length)),
-                t.id === "feedback" && openFeedbackCount > 0 && (React.createElement("span", { className: "bg-[#22C55E] text-[#0F111A] px-2 py-0.5 rounded-full text-xs ml-1" }, openFeedbackCount)))))),
-            React.createElement("div", { className: "bg-[#181B25]/40 border border-[#2A2F3D] rounded-2xl p-6 shadow-sm" },
+        React.createElement(AdminShell, {
+            activeTab, setActiveTab, memberTab, setMemberTab, setIsRejectedExpanded,
+            pendingVtubers, rejectedVtubers, verifiedVtubers, blacklistedVtubers,
+            vtubers, articles, reports: sortedFeedbackReports, collabs, bulletins, updates,
+            rules, tips, defaultBulletinImages, privateDocs, getAdminSortTime, sanitizeUrl, formatSchedule, isVisible,
+            onVerifyVtuber, onRejectVtuber, onVerifyArticle, onDeleteArticle, onUpdateFeedbackReport,
+            onEdit: handleEditClick, onDeleteCollab, detail, setDetail,
+            onChooseDate: date => setNewCollab(prev => ({...prev, dateTime: date})),
+            onOpenArticle: a => {
+                setEditingArticleId(a.id);
+                setArticleEditForm({title:a.title, category:a.category, content:a.content, coverUrl:a.coverUrl || ""});
+            }
+        },
+            React.createElement("div", { className: "nx-native" },
                 activeTab === "vtubers" && (React.createElement("div", { className: "space-y-8" },
-                    React.createElement(AdminVtuberList, { title: "\u5F85\u5BE9\u6838\u540D\u55AE", list: pendingVtubers, privateDocs: privateDocs, onVerify: onVerifyVtuber, onReject: onRejectVtuber, onEdit: handleEditClick, onDelete: onDeleteVtuber, paginate: true, showSearch: true }),
-                    rejectedVtubers.length > 0 && (React.createElement("div", { className: "mb-8 border border-[#F59E0B]/20 rounded-2xl overflow-hidden" },
+                    memberTab === "pending" && React.createElement(AdminVtuberList, { key: "pending", title: "\u5F85\u5BE9\u6838\u540D\u55AE", list: pendingVtubers, privateDocs: privateDocs, onVerify: id => openReview(id), onReject: id => openReview(id, true), onEdit: handleEditClick, onDelete: onDeleteVtuber, paginate: true, showSearch: true }),
+                    memberTab === "returned" && (React.createElement("div", { className: "mb-8 border border-[#F59E0B]/20 rounded-2xl overflow-hidden" },
                         React.createElement("button", { onClick: () => setIsRejectedExpanded(!isRejectedExpanded), className: "w-full flex items-center justify-between p-4 bg-[#F59E0B]/5 hover:bg-[#F59E0B]/10 transition-colors" },
                             React.createElement("div", { className: "flex items-center gap-3" },
                                 React.createElement("h3", { className: "text-xl font-bold text-[#F59E0B]" },
@@ -4403,10 +3980,10 @@ massEmailLog, feedbackReports = [], onUpdateFeedbackReport, onDeleteFeedbackRepo
                                     isRejectedExpanded ? "收合" : "展開")),
                             React.createElement("i", { className: `fa-solid fa-chevron-${isRejectedExpanded ? "up" : "down"} text-[#F59E0B]` })),
                         isRejectedExpanded && (React.createElement("div", { className: "p-4 bg-[#0F111A]/30" },
-                            React.createElement(AdminVtuberList, { title: "\u641C\u5C0B\u9000\u56DE\u540D\u55AE", list: rejectedVtubers, privateDocs: privateDocs, onVerify: onVerifyVtuber, onEdit: handleEditClick, onDelete: onDeleteVtuber, paginate: true, showSearch: true }))))),
-                    React.createElement(AdminVtuberList, { title: "\u5DF2\u4E0A\u67B6\u540D\u7247", list: verifiedVtubers, privateDocs: privateDocs, onEdit: handleEditClick, onDelete: onDeleteVtuber, paginate: true, showSearch: true }),
-                    React.createElement(AdminVtuberList, { title: "\u9ED1\u55AE\u907F\u96F7\u5340", list: blacklistedVtubers, privateDocs: privateDocs, onEdit: handleEditClick, onDelete: onDeleteVtuber, isBlacklist: true, paginate: true, showSearch: true }),
-                    React.createElement("div", { className: "mt-12 pt-6 border-t border-[#EF4444]/50 flex flex-wrap gap-4" },
+                            React.createElement(AdminVtuberList, { title: "\u641C\u5C0B\u9000\u56DE\u540D\u55AE", list: rejectedVtubers, privateDocs: privateDocs, onVerify: id => openReview(id), onEdit: handleEditClick, onDelete: onDeleteVtuber, paginate: true, showSearch: true }))))),
+                    memberTab === "approved" && React.createElement(AdminVtuberList, { key: "approved", title: "\u5DF2\u4E0A\u67B6\u540D\u7247", list: verifiedVtubers, privateDocs: privateDocs, onEdit: handleEditClick, onDelete: onDeleteVtuber, paginate: true, showSearch: true }),
+                    memberTab === "blocked" && React.createElement(AdminVtuberList, { key: "blocked", title: "\u9ED1\u55AE\u907F\u96F7\u5340", list: blacklistedVtubers, privateDocs: privateDocs, onEdit: handleEditClick, onDelete: onDeleteVtuber, isBlacklist: true, paginate: true, showSearch: true }),
+                    React.createElement("details", { className: "nx-bulk" }, React.createElement("summary", null, "名片批次管理與全站同步"),
                         React.createElement("button", { onClick: onResetAllCollabTypes, className: "bg-[#3B171D] hover:bg-[#B91C1C] text-white px-6 py-3 rounded-xl font-bold" },
                             React.createElement("i", { className: "fa-solid fa-bomb mr-2" }),
                             "\u91CD\u7F6E\u6240\u6709\u4EBA\u806F\u52D5\u985E\u578B"),
@@ -4501,20 +4078,24 @@ massEmailLog, feedbackReports = [], onUpdateFeedbackReport, onDeleteFeedbackRepo
                                     content: e.target.updateContent.value,
                                     date: new Date().toLocaleDateString("zh-TW"),
                                 });
-                                e.target.reset();
+                                setPostDraft({title: "", content: ""});
                             } },
                             React.createElement("div", { className: "mb-4" },
                                 React.createElement("label", { className: "text-xs text-[#94A3B8] mb-1 block" },
                                     "\u6A19\u984C ",
                                     React.createElement("span", { className: "text-[#EF4444]" }, "*")),
-                                React.createElement("input", { required: true, type: "text", name: "updateTitle", className: inputCls, placeholder: "\u4F8B\u5982\uFF1A\u65B0\u589E\u7AD9\u5167\u4FE1\u529F\u80FD\uFF01" })),
+                                React.createElement("input", { required: true, type: "text", name: "updateTitle", value: postDraft.title, onChange: e => setPostDraft({...postDraft,title:e.target.value}), className: inputCls, placeholder: "\u4F8B\u5982\uFF1A\u65B0\u589E\u7AD9\u5167\u4FE1\u529F\u80FD\uFF01" })),
                             React.createElement("div", { className: "mb-4" },
                                 React.createElement("label", { className: "text-xs text-[#94A3B8] mb-1 block" },
                                     "\u5167\u5BB9 ",
                                     React.createElement("span", { className: "text-[#EF4444]" }, "*")),
-                                React.createElement("textarea", { required: true, name: "updateContent", className: inputCls + " resize-none", rows: "4" })),
+                                React.createElement("textarea", { required: true, name: "updateContent", value: postDraft.content, onChange: e => setPostDraft({...postDraft,content:e.target.value}), className: inputCls + " resize-none", rows: "4" })),
                             React.createElement("div", { className: "flex justify-end" },
-                                React.createElement("button", { type: "submit", className: "bg-[#38BDF8] hover:bg-[#38BDF8] text-[#0F111A] px-6 py-2 rounded-lg font-bold shadow-sm" }, "\u767C\u5E03\u516C\u544A")))),
+                                React.createElement("div", { className: "nx-draft-tools" },
+                            React.createElement("button", { type: "button", onClick: () => setDetail({ type:"draft", title:postDraft.title, content:postDraft.content }) }, "預覽內容"),
+                            React.createElement("button", { type: "button", onClick: () => saveAdminDraft("post", postDraft.title, postDraft.content) }, "存草稿"),
+                            savedDrafts.post && React.createElement("button", { type: "button", onClick: () => readAdminDraft("post") }, "讀取草稿")),
+                            React.createElement("button", { type: "submit", className: "bg-[#38BDF8] hover:bg-[#38BDF8] text-[#0F111A] px-6 py-2 rounded-lg font-bold shadow-sm" }, "\u767C\u5E03\u516C\u544A")))),
                     React.createElement("div", { className: "border-t border-[#2A2F3D] pt-6 space-y-4" },
                         React.createElement("h3", { className: "text-lg font-bold text-white mb-4" }, "\u6B77\u53F2\u516C\u544A"),
                         (updates || []).map((u) => (React.createElement("div", { key: u.id, className: "flex flex-col sm:flex-row sm:justify-between bg-[#0F111A] p-4 rounded-xl border border-[#2A2F3D] gap-4" },
@@ -4582,6 +4163,10 @@ massEmailLog, feedbackReports = [], onUpdateFeedbackReport, onDeleteFeedbackRepo
                                 React.createElement("textarea", { value: adminEmailBody, onChange: e => setAdminEmailBody(e.target.value), placeholder: "\u8ACB\u8F38\u5165\u4FE1\u4EF6\u5167\u6587\u2026\u2026", rows: 5, 
                                     // 🌟 修正：使用 isAdminEmailSending
                                     disabled: isAdminEmailSending, className: inputCls + " resize-none" })),
+                            React.createElement("div", { className: "nx-draft-tools" },
+                            React.createElement("button", { type: "button", onClick: () => setDetail({ type:"draft", title:adminEmailSubject, content:adminEmailBody }) }, "預覽內容"),
+                            React.createElement("button", { type: "button", onClick: () => saveAdminDraft("mail", adminEmailSubject, adminEmailBody) }, "存草稿"),
+                            savedDrafts.mail && React.createElement("button", { type: "button", onClick: () => readAdminDraft("mail") }, "讀取草稿")),
                             isAdminEmailSending && (React.createElement("div", { className: "bg-[#181B25] border border-white/10 rounded-xl p-4 space-y-3" },
                                 React.createElement("div", { className: "flex justify-between items-center text-sm" },
                                     React.createElement("span", { className: "text-[#C4B5FD] font-bold" },
@@ -4711,6 +4296,7 @@ massEmailLog, feedbackReports = [], onUpdateFeedbackReport, onDeleteFeedbackRepo
                                         React.createElement("span", null, formatTime(report.createdAt)),
                                         report.userEmail && React.createElement("span", null, report.userEmail))),
                                 React.createElement("div", { className: "flex items-center gap-2 flex-shrink-0" },
+                                    report.status === "resolved" && React.createElement("button", { className: "nx-reopen", onClick: () => onUpdateFeedbackReport?.(report.id, { status: "open" }) }, "重新開啟"),
                                     report.status !== "resolved" && (React.createElement("button", { onClick: () => onUpdateFeedbackReport?.(report.id, { status: "resolved" }), className: "px-3 py-1.5 rounded-lg bg-[#22C55E]/15 hover:bg-[#22C55E]/25 text-[#86EFAC] border border-[#22C55E]/25 text-xs font-bold transition-colors" }, "\u6A19\u8A18\u5DF2\u8655\u7406")),
                                     React.createElement("button", { onClick: () => { if (confirm("確定要刪除這則回饋嗎？"))
                                             onDeleteFeedbackReport?.(report.id); }, className: "px-3 py-1.5 rounded-lg bg-[#EF4444]/15 hover:bg-[#EF4444]/25 text-[#FCA5A5] border border-[#EF4444]/25 text-xs font-bold transition-colors" }, "刪除"))),
@@ -4982,6 +4568,10 @@ function App() {
         return hash === "profile" ? "grid" : hash || "home";
     };
     const [currentView, setCurrentView] = useState(getInitialView());
+    const [peek,setPeek] = useState(null);
+    const [gameTab,setGameTab] = useState(0);
+    const [timeTab,setTimeTab] = useState(0);
+    useEffect(()=>{setPeek(null);if(currentView!=="bulletin")setIsBulletinFormOpen(false)},[currentView]);
     const [previousView, setPreviousView] = useState("grid");
     const [selectedVTuber, setSelectedVTuber] = useState(null);
     useEffect(() => {
@@ -5009,7 +4599,7 @@ function App() {
         const cached = localStorage.getItem(VTUBER_CACHE_KEY);
         return cached ? JSON.parse(cached) : [];
     });
-    const isAdmin = user && user.email === "apex.dasa@gmail.com";
+    const isAdmin = user && user.email === "member@example.invalid";
     const myProfile = user ? realVtubers.find((v) => v.id === user.uid) : null;
     const isVerifiedUser = isAdmin || hasVerifiedMemberAccess(myProfile);
     // 🌟 新增：限時動態 (Stories) 狀態
@@ -5175,7 +4765,7 @@ function App() {
         const hash = window.location.hash.replace("#", "");
         return hash.startsWith("profile/") ? hash.split("/")[1] : null;
     });
-    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [, setIsMobileMenuOpen] = useState(false);
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
     const [sortOrder, setSortOrder] = useState("compatibility");
     useEffect(() => {
@@ -5357,7 +4947,7 @@ function App() {
             const messaging = getMessaging(app);
             const currentToken = await getToken(messaging, {
                 serviceWorkerRegistration: registration,
-                vapidKey: "BOsq0-39IZhc2I1Y5wiJ2mGrQIUT8zl59MlhMVh_4_41CUvJaYJlw3a1XV-6XM00fvteHsYsF3ukYKbn36SPuIw",
+                vapidKey: "preview",
             });
             if (currentToken) {
                 // FCM token 屬於裝置私密資料，不再寫入公開 vtubers 文件。
@@ -5710,6 +5300,7 @@ function App() {
             setOpenBulletinModalId(null);
         }
         if (cleanTarget === "grid") {
+            setGameTab(0);setTimeTab(0);
             setSearchQuery("");
             setSelectedTags([]);
             setSelectedAgency("All");
@@ -5843,10 +5434,11 @@ function App() {
             if (!vt) {
                 vt = realVtubers.find((v) => v.slug === profileIdFromHash.toLowerCase());
             }
-            if (vt) {
+            if (vt && (isVisible(vt, user) || isAdmin)) {
                 setSelectedVTuber(vt);
             }
             else {
+                setSelectedVTuber(null);
                 showToast("找不到該名片，可能已被隱藏或網址錯誤");
                 navigate("grid");
             }
@@ -5874,6 +5466,7 @@ function App() {
                 setChatTarget(null); // 關閉聊天小視窗
                 setIsChatListOpen(false); // 關閉私訊列表
             }
+            setLocalOwner(u?.uid);
             setUser(u);
             setProfileForm(getEmptyProfile(u?.uid));
         });
@@ -5927,7 +5520,7 @@ function App() {
                         }
                         else {
                             try {
-                                const jsonUrl = "https://firebasestorage.googleapis.com/v0/b/v-nexus.firebasestorage.app/o/public_api%2Fvtubers.json?alt=media";
+                                const jsonUrl = "cards";
                                 const response = await fetch(`${jsonUrl}&t=${Date.now()}`);
                                 if (response.ok) {
                                     const data = await response.json();
@@ -6003,7 +5596,7 @@ function App() {
     useEffect(() => {
         const fetchLargeData = async () => {
             const needsVtuberList = [
-                "home", "grid", "profile", "match", "blacklist", "dashboard", "admin", "bulletin", "commission-board", "collabs", "articles", "commissions"
+                "home", "grid", "profile", "match", "blacklist", "dashboard", "admin", "status_wall", "inbox", "bulletin", "commission-board", "collabs", "articles", "commissions"
             ].includes(currentView);
             if (needsVtuberList) {
                 const now = Date.now();
@@ -6036,7 +5629,7 @@ function App() {
                 setIsLoading(false);
             }
             // 2. 佈告欄、行程與最新消息資料 (完美快取版，解決 Stale Closure)
-            const needsActivityData = ['home', 'bulletin', 'collabs', 'admin', 'commissions', 'commission-board'].includes(currentView);
+            const needsActivityData = ['home', 'bulletin', 'collabs', 'admin', 'commissions', 'commission-board', 'dashboard', 'status_wall', 'grid', 'profile', 'inbox', 'articles'].includes(currentView);
             if (needsActivityData) {
                 const now = Date.now();
                 const bCache = localStorage.getItem(BULLETINS_CACHE_KEY);
@@ -6347,6 +5940,7 @@ function App() {
     const handleOpenCollabModal = (targetVtuber) => {
         if (!user)
             return showToast("請先登入！");
+        setInviteMessage(draftFor(targetVtuber.id));
         setSelectedVTuber(targetVtuber);
         setIsCollabModalOpen(true);
     };
@@ -6358,6 +5952,7 @@ function App() {
             if (analytics) {
                 logEvent(analytics, 'login', { method: 'Google' });
             }
+            return true;
         }
         catch (e) {
             showToast("登入失敗");
@@ -6570,6 +6165,20 @@ function App() {
         const custom = Array.from(days).filter((d) => !preferredOrder.includes(d)).sort((a, b) => a.localeCompare(b, 'zh-TW'));
         return ["All", ...ordered, ...custom];
     }, [displayVtubers, user]);
+    // Refresh as soon as the next status expires, including while the lobby stays open.
+    useEffect(() => {
+        if (currentView !== "home" && currentView !== "status_wall") return;
+        const now = Date.now();
+        let next = Infinity;
+        for (const v of realVtubers) {
+            if (!v.statusMessage || !v.statusMessageUpdatedAt) continue;
+            const expires = Number(v.statusMessageUpdatedAt) + (String(v.statusMessage).includes('🔴') ? 3 : 24) * 3600000;
+            if (expires > now) next = Math.min(next, expires);
+        }
+        if (next - now > 60000) return; // The regular minute tick will check again.
+        const timeout = setTimeout(() => setCurrentTime(Date.now()), next - now + 20);
+        return () => clearTimeout(timeout);
+    }, [currentView, realVtubers, currentTime]);
     const displayBulletins = useMemo(() => {
         return [...realBulletins]
             .filter((b) => !b.recruitEndTime || b.recruitEndTime > Date.now())
@@ -6595,7 +6204,7 @@ function App() {
             };
         })
             .sort((a, b) => b.createdAt - a.createdAt);
-    }, [realBulletins, realVtubers, user, displayVtubers]); // 加入相關依賴
+    }, [realBulletins, realVtubers, user, displayVtubers, currentTime]); // 加入相關依賴
     const activeBulletinTypes = useMemo(() => {
         const types = new Set();
         displayBulletins.forEach((b) => {
@@ -6607,7 +6216,7 @@ function App() {
     const filteredDisplayBulletins = useMemo(() => {
         if (bulletinFilter === "All")
             return displayBulletins;
-        return displayBulletins.filter((b) => b.collabType === bulletinFilter);
+        return displayBulletins.filter((b) => sceneFor(b.collabType) === bulletinFilter);
     }, [displayBulletins, bulletinFilter]);
     const displayCollabs = useMemo(() => {
         const getTimeSafely = (val) => {
@@ -6644,9 +6253,10 @@ function App() {
             if (!v || !isVisible(v, user))
                 return false;
             const searchLower = (searchQuery || "").toLowerCase();
-            const vTags = Array.isArray(v.tags) ? v.tags : [];
+            if(!byGame(v,gameTab)||!byPeriod(v,timeTab)) return false;
+            const vTags = [...(v.collabTypes||[]), ...(v.tags||[])];
             const vName = (v.name || "").toLowerCase(); // 確保 name 存在才轉小寫
-            const matchSearch = vName.includes(searchLower) ||
+            const matchSearch = vName.includes(searchLower) || cardCode(v.id).toLowerCase().includes(searchLower) ||
                 vTags.some((t) => String(t || "")
                     .toLowerCase()
                     .includes(searchLower));
@@ -6677,7 +6287,7 @@ function App() {
         });
     }, [
         displayVtubers,
-        searchQuery,
+        searchQuery, gameTab,timeTab,
         selectedTags,
         selectedAgency,
         selectedPlatform,
@@ -6692,7 +6302,7 @@ function App() {
     useEffect(() => {
         setCurrentPage(1);
     }, [
-        searchQuery,
+        searchQuery, gameTab,timeTab,
         selectedTags,
         selectedAgency,
         selectedPlatform,
@@ -7394,6 +7004,7 @@ function App() {
             return showToast("請先登入！");
         // 1. 必填檢查
         if (!newBulletin.content.trim() ||
+            (newBulletin.collabType==="其他"&&!newBulletin.collabTypeOther?.trim()) ||
             !newBulletin.collabType ||
             !newBulletin.collabSize ||
             !newBulletin.collabTime ||
@@ -7403,6 +7014,7 @@ function App() {
         }
         const rEnd = new Date(newBulletin.recruitEndTime).getTime();
         const cTime = new Date(newBulletin.collabTime).getTime();
+        if (!Number.isFinite(cTime) || !Number.isFinite(rEnd)) return showToast("請選擇有效時間");
         if (rEnd < Date.now() && !newBulletin.id)
             return showToast("截止時間不能在過去！");
         if (cTime < rEnd)
@@ -7433,7 +7045,7 @@ function App() {
                 const fileName = `bulletin_${Date.now()}.jpg`;
                 finalImage = await uploadImageToStorage(user.uid, newBulletin.image, fileName);
             }
-            setIsBulletinFormOpen(false);
+
             if (newBulletin.id) {
                 // --- 編輯模式 ---
                 await updateDoc(doc(db, getPath("bulletins"), newBulletin.id), {
@@ -7485,6 +7097,8 @@ function App() {
                 showToast("🚀 發布成功！");
             }
             // 重置表單
+            setIsBulletinFormOpen(false);
+            setBulletinFilter("All");
             setNewBulletin({
                 id: null,
                 content: "",
@@ -7518,17 +7132,7 @@ function App() {
         });
         setIsBulletinFormOpen(true);
         navigate("bulletin", true);
-        const scrollToBulletinForm = (attempt = 0) => {
-            const form = document.getElementById("bulletin-form");
-            if (!form) {
-                if (attempt < 6)
-                    setTimeout(() => scrollToBulletinForm(attempt + 1), 60);
-                return;
-            }
-            form.scrollIntoView({ behavior: "smooth", block: "start" });
-            form.querySelector("textarea, input, select")?.focus({ preventScroll: true });
-        };
-        setTimeout(scrollToBulletinForm, 0);
+
     };
     const handleApplyBulletin = async (bulletinId, isApplying, bulletinAuthorId) => {
         if (!user) {
@@ -7705,13 +7309,13 @@ function App() {
             showToast(`❌ 審核失敗：${message}`);
         }
     };
-    const handleRejectVtuber = async (id) => {
+    const handleRejectVtuber = async (id, suppliedReason) => {
         const targetVtuber = realVtubers.find((v) => v.id === id);
         if (!targetVtuber) {
             showToast("❌ 找不到該名片資料");
             return;
         }
-        const reason = prompt("請輸入退回原因：", targetVtuber?.verificationNote || "");
+        const reason = typeof suppliedReason === "string" ? suppliedReason : prompt("請輸入退回原因：", targetVtuber?.verificationNote || "");
         if (reason === null) {
             return;
         }
@@ -8261,6 +7865,7 @@ function App() {
                 { id: docRef.id, ...updateData, createdAt: Date.now() },
                 ...prev,
             ]);
+            try { localStorage.removeItem("vnexus_updates_ts"); } catch { /* Storage disabled */ }
             showToast("✅ 已發佈最新消息");
         }
         catch (err) {
@@ -8273,6 +7878,7 @@ function App() {
         try {
             await deleteDoc(doc(db, getPath("updates"), id));
             setRealUpdates((prev) => prev.filter((u) => u.id !== id));
+            try { localStorage.removeItem("vnexus_updates_ts"); } catch { /* Storage disabled */ }
             showToast("✅ 已刪除公告");
         }
         catch (err) {
@@ -8321,29 +7927,39 @@ function App() {
     const contextValue = useMemo(() => {
         return { user, isVerifiedUser, isAdmin, showToast, realVtubers, onlineUsers };
     }, [user, isVerifiedUser, isAdmin, showToast, realVtubers, onlineUsers]);
+    const viewCard = v=>{if(v?.id && isVisible(v,user)) {markStatusStoryViewed(v);setPeek(v)}};
+    const startSquad = () => {
+        if (currentView !== "bulletin") goToBulletin();
+        setNewBulletin(newRoom());
+        setIsBulletinFormOpen(true);
+    };
+    const showSquad = b=>{
+        goToBulletin();
+        window.setTimeout(()=>document.getElementById("squad-"+b.id)?.scrollIntoView({block:"center"}),180);
+    };
+    const renderTeam = b=>React.createElement(BulletinCard, {key:b.id, b, user, isVerifiedUser,
+        onNavigateProfile:viewCard,onApply:handleApplyBulletin,onInvite:handleOpenCollabModal,
+        onDeleteBulletin:handleDeleteBulletin,onEditBulletin:handleEditBulletin,
+        openModalId:openBulletinModalId,onClearOpenModalId:()=>setOpenBulletinModalId(null),currentView});
+    const present = peek && realVtubers.find(v=>v.id===peek.id && isVisible(v,user));
     return (React.createElement(AppContext.Provider, { value: contextValue },
         React.createElement("div", { className: "vnexus-app-shell flex flex-col min-h-screen relative", "data-vnexus-current-view": currentView },
-            toastMsg && (React.createElement("div", { className: "vnexus-toast-message fixed top-20 left-1/2 z-50 bg-[#181B25] border border-[#8B5CF6] text-white px-6 py-3 rounded-full shadow-sm flex items-center gap-3 font-bold text-sm", style: { position: "fixed", left: "50%", right: "auto", transform: "translate3d(-50%, 0, 0)", translate: "none", width: "min(32rem, calc(100vw - 2rem))", maxWidth: "calc(100vw - 2rem)", textAlign: "center", justifyContent: "center", alignItems: "center", boxSizing: "border-box", whiteSpace: "normal" } },
+            toastMsg && (React.createElement("div", { role: "status", className: "vnexus-toast-message fixed top-20 left-1/2 z-50 bg-[#181B25] border border-[#8B5CF6] text-white px-6 py-3 rounded-full shadow-sm flex items-center gap-3 font-bold text-sm", style: { position: "fixed", left: "50%", right: "auto", transform: "translate3d(-50%, 0, 0)", translate: "none", width: "min(32rem, calc(100vw - 2rem))", maxWidth: "calc(100vw - 2rem)", textAlign: "center", justifyContent: "center", alignItems: "center", boxSizing: "border-box", whiteSpace: "normal" } },
                 React.createElement("i", { className: "fa-solid fa-circle-info text-[#A78BFA]" }),
                 " ",
                 toastMsg)),
-            React.createElement("nav", { className: "sticky top-0 z-40 backdrop-blur-md bg-[#0F111A]/95 border-b border-[#2A2F3D] shadow-md" },
-                React.createElement("div", { className: "max-w-7xl mx-auto px-4 sm:px-6" },
-                    React.createElement("div", { className: "h-16 flex items-center justify-between" },
-                        React.createElement("div", { className: "flex items-center gap-2 cursor-pointer group", onClick: () => navigate("home") },
-                            React.createElement("div", { className: "bg-gradient-to-br from-purple-500 to-pink-500 p-2 rounded-lg group-hover:shadow-sm transition-all" },
-                                React.createElement("i", { className: "fa-solid fa-wand-magic-sparkles text-white" })),
-                            React.createElement("span", { className: "text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-400" }, "V-Nexus")),
-                        React.createElement("div", { className: "flex items-center gap-3" },
-                            !user ? (React.createElement("div", { className: "flex items-center gap-2" },
-                                React.createElement("button", { onClick: handleLogin, className: "flex items-center gap-2 bg-white text-gray-900 hover:bg-gray-200 px-4 py-1.5 rounded-full transition-colors font-bold text-sm" },
-                                    React.createElement("i", { className: "fa-brands fa-google text-[#EF4444]" }),
-                                    " Google \u767B\u5165"),
-                                React.createElement("button", { onClick: handleLoginOther, className: "hidden sm:block text-[#94A3B8] hover:text-white text-xs font-bold transition-colors", title: "\u4F7F\u7528\u5176\u4ED6 Google \u5E33\u865F" },
-                                    React.createElement("i", { className: "fa-solid fa-user-gear mr-1" }),
-                                    " \u5207\u63DB\u5E33\u865F"))) : (React.createElement("div", { className: "flex items-center gap-3" },
-                                React.createElement("div", { className: "relative", ref: notifRef },
-                                    React.createElement("button", { onClick: () => setIsNotifOpen(!isNotifOpen), className: "text-[#CBD5E1] hover:text-white p-2 text-xl relative transition-colors" },
+            React.createElement(Header, {
+                user, isAdmin, isVerifiedUser, view: currentView, navigate, showToast,
+                login: handleLogin, other: handleLoginOther, logout: handleLogout,
+                updates: () => setIsUpdatesModalOpen(true), rules: () => setIsRulesModalOpen(true),
+                tips: () => setIsTipsModalOpen(true), clearBell: () => setIsNotifOpen(false),
+                chat: () => setIsChatListOpen(true), invite: handleOpenCollabModal,
+                profiles: realVtubers.filter(v => isVisible(v, null)),
+                openCard: viewCard,
+                adminCount: pendingVtubersCount + realArticles.filter(a => a.status === "pending").length,
+                unread: unreadCount, bolts: hasUnreadChat,
+                notifications: user && React.createElement("div", { className: "relative", ref: notifRef },
+                                    React.createElement("button", { "aria-label": "通知", onClick: () => setIsNotifOpen(!isNotifOpen), className: "text-[#CBD5E1] hover:text-white p-2 text-xl relative transition-colors" },
                                         React.createElement("i", { className: "fa-solid fa-bell" }),
                                         unreadCount > 0 && (React.createElement("span", { className: "absolute top-1 right-1 flex h-3 w-3" },
                                             React.createElement("span", { className: "animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" }),
@@ -8383,120 +7999,37 @@ function App() {
                                                 "\u6253\u958B\u6211\u7684\u4FE1\u7BB1\u67E5\u770B\u5B8C\u6574\u901A\u77E5",
                                                 " ",
                                                 React.createElement("i", { className: "fa-solid fa-arrow-right ml-1" })))))),
-                                React.createElement("button", { onClick: () => navigate("dashboard"), className: "flex items-center gap-2 bg-[#181B25] hover:bg-[#1D2130] border border-[#2A2F3D] px-3 py-1.5 rounded-full transition-colors relative whitespace-nowrap" },
-                                    React.createElement("img", { src: sanitizeUrl(user.photoURL ||
-                                            "https://api.dicebear.com/7.x/avataaars/svg?seed=Anon"), className: "w-5 h-5 rounded-full" }),
-                                    React.createElement("span", { className: "text-[#CBD5E1] text-xs font-bold truncate max-w-[80px] hidden sm:block" }, user.displayName || "創作者"),
-                                    realVtubers.find((v) => v.id === user.uid && !v.isVerified) && (React.createElement("span", { className: "absolute -top-1 -right-1 flex h-3 w-3" },
-                                        React.createElement("span", { className: "animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" }),
-                                        React.createElement("span", { className: "relative inline-flex rounded-full h-3 w-3 bg-[#EF4444]" })))),
-                                React.createElement("button", { onClick: handleLogout, className: "text-[#64748B] hover:text-[#EF4444] text-xs font-bold whitespace-nowrap", title: "\u767B\u51FA" },
-                                    React.createElement("i", { className: "fa-solid fa-right-from-bracket" })))),
-                            isAdmin && (React.createElement("button", { onClick: () => navigate('admin'), className: `transition-colors px-3 py-1.5 font-bold text-sm whitespace-nowrap flex items-center ${currentView === 'admin' ? 'text-[#EF4444] border-b-2 border-[#DC2626]' : 'text-[#EF4444]/70 hover:text-[#EF4444]'}` },
-                                React.createElement("i", { className: "fa-solid fa-shield-halved mr-1" }),
-                                " \u7BA1\u7406\u54E1",
-                                (pendingVtubersCount > 0 || realArticles.filter(a => a.status === 'pending').length > 0) && (React.createElement("span", { className: "bg-[#EF4444] text-white text-[10px] px-1.5 py-0.5 rounded-full ml-1" }, pendingVtubersCount + realArticles.filter(a => a.status === 'pending').length)))),
-                            React.createElement("button", { onClick: () => setIsMobileMenuOpen(!isMobileMenuOpen), className: "lg:hidden text-[#CBD5E1] p-2 text-2xl ml-1" },
-                                React.createElement("i", { className: `fa-solid ${isMobileMenuOpen ? "fa-xmark" : "fa-bars"}` })))),
-                    React.createElement("div", { className: "hidden lg:flex items-center justify-center gap-4 pb-4 overflow-x-auto whitespace-nowrap scrollbar-hide" },
-                        React.createElement("button", { onClick: () => navigate("home"), className: `transition-colors px-3 py-1.5 font-bold text-sm whitespace-nowrap ${currentView === "home" ? "text-[#A78BFA] border-b-2 border-[#8B5CF6]" : "text-[#94A3B8] hover:text-white"}` }, "\u9996\u9801\u4ECB\u7D39"),
-                        React.createElement("button", { onClick: () => navigate("grid"), className: `flex items-center gap-1.5 px-5 py-2 rounded-full font-bold transition-all text-sm whitespace-nowrap animate-glow-pulse ${currentView === "grid" || currentView === "profile"
-                                ? "bg-gradient-to-r from-purple-500 via-pink-500 to-rose-500 text-white shadow-sm scale-105 border border-white/30"
-                                : "bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm hover:shadow-sm"}` },
-                            React.createElement("i", { className: "fa-solid fa-magnifying-glass" }),
-                            " \u5C0B\u627E VTuber \u5925\u4F34"),
-                        React.createElement("button", { onClick: () => navigate("status_wall"), className: `flex items-center gap-1.5 px-4 py-1.5 rounded-full font-bold transition-colors text-sm whitespace-nowrap ${currentView === "status_wall" ? "bg-[#F59E0B] text-[#0F111A] shadow-sm" : "bg-[#F59E0B] text-[#0F111A] hover:bg-[#F59E0B] shadow-md border border-[#F59E0B]/50"}` },
-                            React.createElement("i", { className: "fa-solid fa-bolt" }),
-                            " 24H\u52D5\u614B\u7246"),
-                        React.createElement("button", { onClick: () => navigate("bulletin"), className: `flex items-center gap-1.5 px-4 py-1.5 rounded-full font-bold text-sm whitespace-nowrap ${currentView === "bulletin" ? "bg-rose-500 text-white shadow-sm" : "bg-rose-600 text-white hover:bg-rose-500 shadow-md border border-rose-500/50"}` },
-                            React.createElement("i", { className: "fa-solid fa-bullhorn" }),
-                            " \u63EA\u5718\u4F48\u544A\u6B04",
-                            !isVerifiedUser && React.createElement("span", { className: "text-[10px] ml-1 opacity-70" }, "(\u9700\u8A8D\u8B49)")),
-                        user && (React.createElement("button", { onClick: () => navigate("commissions"), className: `flex items-center gap-1.5 px-4 py-1.5 rounded-full font-bold text-sm whitespace-nowrap ${currentView === "commissions" ? "bg-[#38BDF8] text-[#0F111A] shadow-sm scale-105" : "bg-[#38BDF8] text-[#0F111A] hover:bg-[#7DD3FC] shadow-md border border-[#38BDF8]/50"}` },
-                            React.createElement("i", { className: "fa-solid fa-palette" }),
-                            " \u7E6A\u5E2B/\u5EFA\u6A21\u5E2B/\u526A\u8F2F\u5E2B\u59D4\u8A17\u5C08\u5340")),
-                        React.createElement("button", { onClick: () => navigate("commission-board"), className: `flex items-center gap-1.5 px-4 py-1.5 rounded-full font-bold text-sm whitespace-nowrap ${currentView === "commission-board" ? "bg-[#8B5CF6] text-white shadow-sm scale-105" : "bg-[#8B5CF6] text-white hover:bg-[#7C3AED] shadow-md border border-[#8B5CF6]/50"}` },
-                            React.createElement("i", { className: "fa-solid fa-clipboard-list" }),
-                            " \u59D4\u8A17\u4F48\u544A\u6B04"),
-                        React.createElement("button", { onClick: () => { if (!isVerifiedUser) {
-                                showToast("請先認證名片解鎖此功能");
-                                navigate('dashboard');
-                            }
-                            else
-                                navigate('articles'); }, className: `transition-colors px-3 py-1.5 font-bold text-sm whitespace-nowrap ${currentView === 'articles' ? 'text-[#38BDF8] border-b-2 border-[#38BDF8]' : 'text-[#38BDF8]/70 hover:text-[#38BDF8]'}` },
-                            React.createElement("i", { className: "fa-solid fa-book-open mr-1" }),
-                            " Vtuber\u5BF6\u5178",
-                            !isVerifiedUser && ' 🔒'))),
-                isMobileMenuOpen && (React.createElement("div", { className: "lg:hidden absolute top-16 left-0 w-full bg-[#0F111A]/95 backdrop-blur-md border-b border-[#2A2F3D] shadow-md flex flex-col p-4 gap-4 z-50 animate-fade-in-up" },
-                    React.createElement("button", { onClick: () => navigate("home"), className: `text-left px-4 py-3 rounded-xl font-bold ${currentView === "home" ? "bg-[#8B5CF6] text-white" : "text-[#CBD5E1] hover:bg-[#181B25]"}` }, "\u9996\u9801\u4ECB\u7D39"),
-                    React.createElement("button", { onClick: () => navigate("grid"), className: `text-left px-4 py-3 rounded-xl font-bold flex items-center gap-3 transition-all ${currentView === "grid" || currentView === "profile"
-                            ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-sm"
-                            : "bg-gradient-to-r from-purple-600/90 to-pink-600/90 text-white shadow-sm"}` },
-                        React.createElement("i", { className: "fa-solid fa-magnifying-glass w-5" }),
-                        " \u5C0B\u627E VTuber \u5925\u4F34"),
-                    React.createElement("button", { onClick: () => navigate("status_wall"), className: `text-left px-4 py-3 rounded-xl font-bold flex items-center gap-3 ${currentView === "status_wall" ? "bg-[#F59E0B] text-[#0F111A] shadow-sm" : "bg-[#F59E0B] text-[#0F111A] hover:bg-[#F59E0B]"}` },
-                        React.createElement("i", { className: "fa-solid fa-bolt w-5" }),
-                        " 24H\u52D5\u614B\u7246"),
-                    React.createElement("button", { onClick: () => {
-                            if (!isVerifiedUser) {
-                                showToast("請先認證名片解鎖");
-                                navigate("dashboard");
-                            }
-                            else
-                                navigate("bulletin");
-                        }, className: `text-left px-4 py-3 rounded-xl font-bold flex items-center gap-3 ${currentView === "bulletin" ? "bg-rose-500 text-white shadow-sm" : "bg-rose-600 text-white hover:bg-rose-500"}` },
-                        React.createElement("i", { className: "fa-solid fa-bullhorn w-5" }),
-                        " \u63EA\u5718\u4F48\u544A\u6B04"),
-                    user && (React.createElement("button", { onClick: () => navigate("commissions"), className: `text-left px-4 py-3 rounded-xl font-bold flex items-center gap-3 ${currentView === "commissions" ? "bg-[#38BDF8] text-[#0F111A] shadow-sm" : "bg-[#38BDF8] text-[#0F111A] hover:bg-[#7DD3FC]"}` },
-                        React.createElement("i", { className: "fa-solid fa-palette w-5" }),
-                        "\u7E6A\u5E2B/\u5EFA\u6A21\u5E2B/\u526A\u8F2F\u5E2B\u59D4\u8A17\u5C08\u5340")),
-                    React.createElement("button", { onClick: () => navigate("commission-board"), className: `text-left px-4 py-3 rounded-xl font-bold flex items-center gap-3 ${currentView === "commission-board" ? "bg-[#8B5CF6] text-white shadow-sm" : "bg-[#8B5CF6] text-white hover:bg-[#7C3AED]"}` },
-                        React.createElement("i", { className: "fa-solid fa-clipboard-list w-5" }),
-                        " \u59D4\u8A17\u4F48\u544A\u6B04"),
-                    React.createElement("button", { onClick: () => { if (!isVerifiedUser) {
-                            showToast("請先認證名片解鎖此功能");
-                            navigate('dashboard');
-                        }
-                        else
-                            navigate('articles'); }, className: `text-left px-4 py-3 rounded-xl font-bold flex items-center gap-3 ${currentView === 'articles' ? 'bg-blue-900/50 text-[#38BDF8]' : 'text-[#38BDF8]/70 hover:bg-blue-900/30'}` },
-                        React.createElement("i", { className: "fa-solid fa-book-open w-5" }),
-                        " Vtuber\u5BF6\u5178",
-                        !isVerifiedUser && ' 🔒'),
-                    isAdmin && (React.createElement("button", { onClick: () => navigate('admin'), className: `text-left px-4 py-3 rounded-xl font-bold text-[#EF4444] hover:bg-[#EF4444]/10 flex items-center justify-between` },
-                        React.createElement("div", { className: "flex items-center gap-3" },
-                            React.createElement("i", { className: "fa-solid fa-shield-halved w-5" }),
-                            " \u7CFB\u7D71\u7BA1\u7406\u54E1"),
-                        (pendingVtubersCount > 0 || realArticles.filter(a => a.status === 'pending').length > 0) && (React.createElement("span", { className: "bg-[#EF4444] text-white text-[10px] px-2 py-0.5 rounded-full" }, pendingVtubersCount + realArticles.filter(a => a.status === 'pending').length))))))),
+            }),
             React.createElement("main", { className: `vnexus-route-main vnexus-view-${currentView} flex-1 pb-10`, "data-vnexus-view": currentView },
-                currentView === "home" && (React.createElement(HomePage, { navigate: navigate, onOpenRules: () => setIsRulesModalOpen(true), onOpenUpdates: () => setIsUpdatesModalOpen(true), hasUnreadUpdates: hasUnreadUpdates, siteStats: siteStats, realCollabs: realCollabs, displayCollabs: displayCollabs, currentTime: currentTime, 
-                    // 這裡改為檢查 realBulletins 是否有資料，來決定統計數字是否顯示轉圈圈
-                    isLoadingCollabs: realBulletins.length === 0, goToBulletin: goToBulletin, 
-                    // 這裡直接傳長度，讓 AnimatedCounter 自己處理 0 到 X 的動畫
-                    registeredCount: realVtubers.length, realVtubers: realVtubers, setSelectedVTuber: setSelectedVTuber, realBulletins: realBulletins, onShowParticipants: (collab) => setViewParticipantsCollab(collab), user: user, isVerifiedUser: isVerifiedUser, onApply: (id, isApplying) => handleApplyBulletin(id, isApplying, realBulletins.find((b) => b.id === id)?.userId), onNavigateProfile: (vt) => {
-                        setSelectedVTuber(vt);
-                        navigate(`profile/${vt.id}`);
-                    }, onOpenStoryComposer: () => setIsStoryComposerOpen(true), onSubmitFeedback: handleSubmitFeedbackReport, showToast: showToast })),
+                present && React.createElement(CardDrawer,{v:present,user,schedule:formatSchedule(present),online:onlineUsers.has(present.id),
+                    history:[...displayBulletins.filter(b=>b.userId===present.id), ...displayCollabs.filter(c=>c.userId===present.id)]
+                        .sort((a,b)=>b.createdAt-a.createdAt).slice(0,5),
+                    close:()=>setPeek(null),open:v=>{setSelectedVTuber(v);navigate('profile/'+v.id)},
+                    invite:handleOpenCollabModal,chat:v=>{if(!isVerifiedUser)return showToast('通過名片認證後才能私訊');setChatTarget(v)}}),
+                currentView === "home" && (React.createElement(HomePage, { navigate: navigate,
+                    onCreateBulletin:startSquad,onOpenRules:()=>setIsRulesModalOpen(true),onOpenUpdates:()=>setIsUpdatesModalOpen(true),
+                    hasUnreadUpdates,siteStats,displayCollabs,currentTime,realVtubers,user,isVerifiedUser,
+                    teams:displayBulletins,renderTeam,seen:isStatusStoryViewed,onlineCount:user?onlineUsers.size:null,
+                    viewApplicants:showSquad,onNavigateProfile:viewCard,onOpenStoryComposer:()=>setIsStoryComposerOpen(true),
+                    onSubmitFeedback:handleSubmitFeedbackReport,showToast})),
                 currentView === "inbox" && user && (React.createElement(InboxPage, { notifications: myNotifications, markAllAsRead: markAllAsRead, onMarkRead: handleMarkNotifRead, onDelete: handleDeleteNotif, onDeleteAll: handleDeleteAllNotifs, onNavigateProfile: handleNotifProfileNav, onBraveResponse: handleBraveInviteResponse, onOpenChat: handleNotifOpenChat })),
-                currentView === "commissions" && (React.createElement(CommissionPlanningPage, { key: `commissions-${commissionViewResetKey}`, mode: "creators", navigate: navigate, realVtubers: realVtubers, onNavigateProfile: (v) => { setSelectedVTuber(v); navigate(`profile/${v.id}`); }, onOpenChat: (v) => {
+                currentView === "commissions" && (React.createElement(CommissionPlanningPage, { key: `commissions-${commissionViewResetKey}`, mode: "creators", navigate: navigate, realVtubers: realVtubers, onNavigateProfile: viewCard, onOpenChat: (v) => {
                         if (!user)
                             return showToast("請先登入！");
                         if (!isVerifiedUser)
                             return showToast("需通過認證才能發送私訊！");
                         setChatTarget(v);
                     } })),
-                currentView === "commission-board" && (React.createElement(CommissionPlanningPage, { key: `commission-board-${commissionViewResetKey}`, mode: "board", navigate: navigate, realVtubers: realVtubers, onNavigateProfile: (v) => { setSelectedVTuber(v); navigate(`profile/${v.id}`); }, onOpenChat: (v) => {
+                currentView === "commission-board" && (React.createElement(CommissionPlanningPage, { key: `commission-board-${commissionViewResetKey}`, mode: "board", navigate: navigate, realVtubers: realVtubers, onNavigateProfile: viewCard, onOpenChat: (v) => {
                         if (!user)
                             return showToast("請先登入！");
                         if (!isVerifiedUser)
                             return showToast("需通過認證才能發送私訊！");
                         setChatTarget(v);
                     } })),
-                currentView === "dashboard" && (React.createElement("div", { className: "max-w-3xl mx-auto px-4 py-10 animate-fade-in-up" },
-                    React.createElement("div", { className: "text-center mb-8" },
-                        React.createElement("h2", { className: "text-3xl font-extrabold text-white flex items-center justify-center gap-3" },
-                            React.createElement("i", { className: "fa-solid fa-user-circle text-[#A78BFA]" }),
-                            " ",
-                            "\u5275\u4F5C\u8005\u4E2D\u5FC3\uFF1A\u7DE8\u8F2F\u540D\u7247"),
+                currentView === "dashboard" && (React.createElement("div", {className:"nx-wide nx-dashboard"},
+                    React.createElement(PageHeading,{en:"CREATOR HUB", title:"名片管理"}),
+                    React.createElement("div",{className:"nx-dash-info"},
                         user && realVtubers.find((v) => v.id === user.uid) ? (realVtubers.find((v) => v.id === user.uid).isVerified ? (React.createElement("p", { className: "text-[#22C55E] mt-3 text-sm font-bold bg-[#22C55E]/10 inline-block px-4 py-1 rounded-full" },
                             React.createElement("i", { className: "fa-solid fa-circle-check mr-1" }),
                             " ",
@@ -8516,10 +8049,11 @@ function App() {
                                     React.createElement("i", { className: "fa-solid fa-bell" }),
                                     " \u555F\u52D5\u624B\u6A5F\u63A8\u64AD\u901A\u77E5")))),
                     " ",
-                    React.createElement("div", { className: "bg-[#181B25]/40 border border-[#2A2F3D] rounded-2xl p-6 sm:p-10 shadow-sm" },
+                    React.createElement("div", { className: "nx-editor-shell bg-[#181B25]/40 border border-[#2A2F3D] rounded-2xl p-6 sm:p-10 shadow-sm" },
                         React.createElement(ProfileEditorForm, { form: profileForm, updateForm: (updates) => setProfileForm((prev) => ({ ...prev, ...updates })), onSubmit: (e) => handleSaveProfile(e), showToast: showToast, isAdmin: false, user: user, onDeleteSelf: realVtubers.find((v) => v.id === user?.uid)
                                 ? handleUserDeleteSelf
-                                : null })),
+                                : null }),React.createElement(ProfilePreview,{profile:profileForm,v:myProfile,format:formatSchedule})),
+                    React.createElement(Guide,{all:()=>isVerifiedUser?navigate("articles"):showToast("請先認證名片解鎖文章列表")}),
                     user &&
                         myProfile &&
                         displayBulletins.filter((b) => b.userId === user.uid).length >
@@ -8527,35 +8061,15 @@ function App() {
                         React.createElement("h3", { className: "text-2xl font-extrabold text-white mb-6 border-b border-[#2A2F3D] pb-3 flex items-center" },
                             React.createElement("i", { className: "fa-solid fa-bullhorn text-[#A78BFA] mr-3" }),
                             "\u6211\u7684\u62DB\u52DF\u7BA1\u7406 (\u53EF\u5728\u6B64\u67E5\u770B\u8AB0\u6709\u610F\u9858)"),
-                        React.createElement("div", { className: "grid grid-cols-1 gap-6" }, displayBulletins
-                            .filter((b) => b.userId === user.uid)
-                            .map((b) => (React.createElement(BulletinCard, { key: b.id, b: b, user: user, isVerifiedUser: isVerifiedUser, onNavigateProfile: (vtuber, isFromApplicants) => {
-                                if (vtuber && vtuber.id) {
-                                    if (isFromApplicants)
-                                        setOpenBulletinModalId(b.id);
-                                    else
-                                        setOpenBulletinModalId(null);
-                                    setSelectedVTuber(vtuber);
-                                    navigate(`profile/${vtuber.id}`);
-                                }
-                                else {
-                                    showToast("找不到該名片！");
-                                }
-                            }, onApply: (id, isApplying) => handleApplyBulletin(id, isApplying, b.userId), onInvite: handleOpenCollabModal, onDeleteBulletin: handleDeleteBulletin, onEditBulletin: handleEditBulletin, openModalId: openBulletinModalId, onClearOpenModalId: () => setOpenBulletinModalId(null), currentView: currentView })))))))),
-                currentView === "grid" && (React.createElement("div", { id: "vtuber-partner-page-top", className: "vnexus-vtuber-grid-page w-full max-w-7xl mx-auto px-4 py-8 flex flex-col lg:flex-row gap-8 animate-fade-in-up overflow-x-hidden" },
-                    React.createElement("aside", { className: `vnexus-vtuber-filter-panel w-full lg:w-72 flex-shrink-0 space-y-6 ${isMobileFilterOpen ? "block" : "hidden lg:block"}` },
-                        React.createElement("div", { className: "hidden lg:block relative" },
-                            React.createElement("i", { className: "fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" }),
-                            React.createElement("input", { type: "text", placeholder: "\u641C\u5C0B VTuber...", value: searchQuery, onChange: (e) => setSearchQuery(e.target.value), className: "w-full bg-[#181B25]/50 border border-[#2A2F3D] rounded-xl py-3 pl-10 pr-4 text-[16px] sm:text-sm text-white outline-none focus:border-[#8B5CF6]" })),
-                        React.createElement("div", { className: "bg-[#181B25]/30 border border-[#2A2F3D] rounded-xl p-5 space-y-5" },
-                            React.createElement("h3", { className: "font-bold border-b border-[#2A2F3D] pb-2 text-[#CBD5E1]" },
-                                React.createElement("i", { className: "fa-solid fa-filter mr-2" }),
-                                "\u9032\u968E\u7BE9\u9078"),
-                            React.createElement("div", { className: "lg:hidden mb-4" },
-                                React.createElement("p", { className: "text-xs text-[#64748B] mb-2" }, "\u95DC\u9375\u5B57\u641C\u5C0B (\u5982: ASMR\u3001\u6B4C\u56DE\u3001\u4F01\u5283)"),
-                                React.createElement("div", { className: "relative" },
-                                    React.createElement("i", { className: "fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" }),
-                                    React.createElement("input", { type: "text", placeholder: "\u641C\u5C0B\u540D\u7247\u5167\u4EFB\u4F55\u6587\u5B57...", value: searchQuery, onChange: (e) => setSearchQuery(e.target.value), className: "w-full bg-[#0F111A] border border-[#2A2F3D] rounded-xl py-3 pl-10 pr-4 text-[16px] sm:text-sm text-white outline-none focus:border-[#8B5CF6] shadow-inner" }))),
+                        React.createElement("div",{className:"sq-list"},displayBulletins.filter(b=>b.userId===user.uid).map(renderTeam)))))),
+                currentView==="grid" && (React.createElement("div",{id:"vtuber-partner-page-top",className:"nx-wide nx-partners"},
+                    React.createElement(PartnerHead, {user,game:gameTab,setGame:setGameTab,period:timeTab,setPeriod:setTimeTab,
+                        query:searchQuery,setQuery:setSearchQuery,more:isMobileFilterOpen,showMore:setIsMobileFilterOpen,amount:filteredVTubers.length,
+                        sort:sortOrder,setSort:value=>{setSortOrder(value);setShuffleSeed(Date.now())},tips:()=>setIsTipsModalOpen(true),
+                        match:()=>{if(isVerifiedUser)navigate("match");else{showToast("請先認證名片解鎖配對");navigate("dashboard")}},
+                        shuffle:()=>{if(sortOrder!=="compatibility")setSortOrder("random");setShuffleSeed(Date.now());showToast("已重新洗牌名片順序")},
+                        blocked:()=>navigate("blacklist"),clear:()=>resetPageUiState("grid")
+                    },
                             React.createElement("div", null,
                                 React.createElement("p", { className: "text-xs text-[#64748B] mb-2" }, "\u6240\u5C6C\u52E2\u529B"),
                                 React.createElement("div", { className: "grid grid-cols-2 gap-1 bg-[#0F111A] rounded-lg p-1 border border-[#2A2F3D]" }, ["All", "個人勢", "企業勢", "社團勢", "合作勢"].map((a) => (React.createElement("button", { key: a, onClick: () => setSelectedAgency(a), className: `w-full py-1.5 text-xs font-bold rounded-md ${selectedAgency === a ? "bg-[#8B5CF6] text-white" : "text-[#94A3B8] hover:text-white"}` }, a === "All" ? "全部" : a))))),
@@ -8586,76 +8100,12 @@ function App() {
                                     ZODIAC_SIGNS.map((z) => (React.createElement("option", { key: z, value: z, className: "bg-[#0F111A] text-white" }, z))))),
                             React.createElement("div", { className: "flex flex-wrap gap-2 mt-2" },
                                 React.createElement("p", { className: "w-full text-xs text-[#64748B] mb-1" }, "\u60F3\u627E\u4EC0\u9EBC\u806F\u52D5\uFF1F"),
-                                dynamicCollabTypes.map((tag) => (React.createElement(TagBadge, { key: tag, text: tag, selected: selectedTags.includes(tag), onClick: () => toggleTag(tag) })))))),
-                    React.createElement("div", { className: "vnexus-vtuber-grid-main flex-1 min-w-0 w-full" },
-                        React.createElement("div", { className: "vnexus-vtuber-grid-toolbar flex flex-col sm:flex-row sm:items-start sm:items-center justify-between gap-4 mb-6" },
-                            React.createElement("div", { className: "vnexus-vtuber-grid-actions flex flex-wrap items-center gap-3" },
-                                React.createElement("h2", { className: "text-2xl font-bold text-white flex items-center gap-2" },
-                                    "\u5C0B\u627E VTuber \u5925\u4F34",
-                                    " ",
-                                    user &&
-                                        realVtubers.find((v) => v.id === user.uid &&
-                                            (!v.isVerified ||
-                                                v.isBlacklisted ||
-                                                v.activityStatus !== "active")) && (React.createElement("span", { className: "text-xs font-normal text-[#F59E0B] bg-[#F59E0B]/10 px-3 py-1 rounded-full" },
-                                        React.createElement("i", { className: "fa-solid fa-eye-slash mr-1" }),
-                                        "\u96B1\u85CF\u4E2D"))),
-                                React.createElement("button", { onClick: () => setIsTipsModalOpen(true), className: "vnexus-grid-btn-tips bg-[#F59E0B]/10 text-[#F59E0B] px-3 py-1.5 rounded-lg text-sm font-bold" },
-                                    React.createElement("i", { className: "fa-solid fa-lightbulb" }),
-                                    " \u9080\u7D04\u5C0F\u6280\u5DE7"),
-                                React.createElement("button", { onClick: () => {
-                                        // 🌟 修正：如果目前是「最契合夥伴」，就維持原樣只洗牌；否則才切換到「隨機排列」
-                                        if (sortOrder !== "compatibility" && sortOrder !== "random") {
-                                            setSortOrder("random");
-                                        }
-                                        // 更新種子觸發重新計算
-                                        setShuffleSeed(Date.now());
-                                        // 回到頁面頂端，讓使用者看到變化
-                                        window.scrollTo({ top: 0, behavior: "smooth" });
-                                        showToast("🎲 已重新洗牌名片順序！");
-                                    }, className: "vnexus-grid-btn-shuffle bg-[#8B5CF6]/10 text-[#A78BFA] hover:bg-[#8B5CF6] hover:text-white px-3 py-1.5 rounded-lg text-sm font-bold transition-all border border-[#8B5CF6]/20" },
-                                    React.createElement("i", { className: "fa-solid fa-shuffle mr-1" }),
-                                    " \u91CD\u65B0\u6D17\u724C"),
-                                React.createElement("button", { onClick: () => {
-                                        if (!isVerifiedUser) {
-                                            showToast("請先認證名片解鎖功能");
-                                            navigate("dashboard");
-                                        }
-                                        else {
-                                            navigate("match");
-                                        }
-                                    }, className: "vnexus-grid-btn-match bg-pink-500/10 text-pink-400 hover:bg-pink-500 hover:text-white px-3 py-1.5 rounded-lg text-sm font-bold transition-all border border-pink-500/20" },
-                                    React.createElement("i", { className: "fa-solid fa-dice mr-1" }),
-                                    " \u806F\u52D5\u96A8\u6A5F\u914D\u5C0D ",
-                                    !isVerifiedUser && " 🔒"),
-                                React.createElement("button", { onClick: () => navigate('blacklist'), className: "vnexus-grid-btn-blacklist bg-[#3B171D]/50 text-[#EF4444] hover:bg-[#EF4444] hover:text-white px-3 py-1.5 rounded-lg text-sm font-bold transition-all border border-[#EF4444]/50" },
-                                    React.createElement("i", { className: "fa-solid fa-ban mr-1" }),
-                                    " \u9ED1\u55AE\u907F\u96F7\u5340"),
-                                React.createElement("button", { onClick: () => setIsMobileFilterOpen(!isMobileFilterOpen), className: "vnexus-grid-btn-filter lg:hidden bg-[#181B25] hover:bg-[#1D2130] border border-[#2A2F3D] text-[#CBD5E1] hover:text-white px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1.5 transition-colors" },
-                                    React.createElement("i", { className: "fa-solid fa-filter" }),
-                                    " \u7BE9\u9078")),
-                            React.createElement("div", { className: "vnexus-vtuber-grid-search-sort flex flex-col gap-3 w-full sm:w-auto" },
-                                React.createElement("div", { className: "block lg:hidden relative w-full" },
-                                    React.createElement("i", { className: "fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" }),
-                                    React.createElement("input", { type: "text", placeholder: "\u641C\u5C0B VTuber...", value: searchQuery, onChange: (e) => setSearchQuery(e.target.value), className: "w-full bg-[#181B25]/50 border border-[#2A2F3D] rounded-xl py-2.5 pl-10 pr-4 text-sm text-white outline-none focus:border-[#8B5CF6]" })),
-                                React.createElement("select", { value: sortOrder, onChange: (e) => {
-                                        setSortOrder(e.target.value);
-                                        // 當選擇「隨機排列」或「最契合夥伴」時，順便更新種子，確保每次切換都能重新洗牌！
-                                        if (e.target.value === "random" || e.target.value === "compatibility") {
-                                            setShuffleSeed(Date.now());
-                                        }
-                                    }, className: "bg-[#181B25] border border-[#2A2F3D] rounded-xl p-2.5 text-[16px] sm:text-sm text-white focus:ring-2 focus:ring-[#8B5CF6] outline-none w-full sm:w-auto" },
-                                    React.createElement("option", { value: "newest" }, "\u2728 \u6700\u8FD1\u52D5\u614B (\u76F4\u64AD\u4E2D/\u66F4\u65B0)"),
-                                    user && (React.createElement("option", { value: "compatibility" }, "\uD83D\uDC96 \u6700\u5951\u5408\u5925\u4F34")),
-                                    React.createElement("option", { value: "random" }, "\uD83D\uDD00 \u96A8\u6A5F\u6392\u5217"),
-                                    React.createElement("option", { value: "likes" }, "\uD83D\uDC4D \u6700\u63A8\u85A6"),
-                                    React.createElement("option", { value: "subscribers" }, "\uD83D\uDCFA \u6700\u591A\u8A02\u95B1")))),
+                                dynamicCollabTypes.map((tag) => (React.createElement(TagBadge, { key: tag, text: tag, selected: selectedTags.includes(tag), onClick: () => toggleTag(tag) }))))),
+
                         isLoading ? (React.createElement("div", { className: "text-center text-[#64748B] py-10" },
                             React.createElement("i", { className: "fa-solid fa-spinner fa-spin text-2xl" }))) : filteredVTubers.length === 0 ? (React.createElement("p", { className: "text-center text-[#64748B] mt-20" }, "\u76EE\u524D\u7121\u516C\u958B\u540D\u7247")) : (React.createElement(React.Fragment, null,
-                            React.createElement("div", { className: "vnexus-vtuber-grid-list grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" }, paginatedVTubers.map((v) => (React.createElement(VTuberCard, { key: v.id, v: v, user: user, isVerifiedUser: isVerifiedUser, onSelect: () => {
-                                    setSelectedVTuber(v);
-                                    navigate(`profile/${v.id}`);
-                                }, onDislike: () => handleInitiateDislike(v) })))),
+                        React.createElement("div",{className:"nx-wall"},paginatedVTubers.map(v=>React.createElement(VTuberCard,{
+                            key:v.id,v,onSelect:viewCard,invite:handleOpenCollabModal}))),
                             totalPages > 1 && (React.createElement("div", { className: "flex flex-wrap justify-center items-center gap-4 mt-12 animate-fade-in-up" },
                                 React.createElement("button", { onClick: () => handlePageChange(currentPage - 1), disabled: currentPage === 1, className: `px-5 py-2.5 rounded-xl font-bold transition-all shadow-sm flex items-center ${currentPage === 1 ? "bg-[#181B25]/50 text-gray-600 cursor-not-allowed border border-[#2A2F3D]" : "bg-[#181B25] hover:bg-[#8B5CF6] text-white border border-[#2A2F3D] hover:border-[#8B5CF6]"}` },
                                     React.createElement("i", { className: "fa-solid fa-chevron-left mr-2" }),
@@ -8670,7 +8120,7 @@ function App() {
                                 React.createElement("button", { onClick: () => handlePageChange(currentPage + 1), disabled: currentPage === totalPages, className: `px-5 py-2.5 rounded-xl font-bold transition-all shadow-sm flex items-center ${currentPage === totalPages ? "bg-[#181B25]/50 text-gray-600 cursor-not-allowed border border-[#2A2F3D]" : "bg-[#181B25] hover:bg-[#8B5CF6] text-white border border-[#2A2F3D] hover:border-[#8B5CF6]"}` },
                                     "\u4E0B\u4E00\u9801",
                                     " ",
-                                    React.createElement("i", { className: "fa-solid fa-chevron-right ml-2" }))))))))),
+                                    React.createElement("i", { className: "fa-solid fa-chevron-right ml-2" })))))))),
                 currentView === "profile" && !selectedVTuber && isLoading && (React.createElement("div", { className: "max-w-4xl mx-auto px-4 py-20 text-center animate-fade-in-up" },
                     React.createElement("i", { className: "fa-solid fa-spinner fa-spin text-4xl text-[#8B5CF6] mb-4" }),
                     React.createElement("p", { className: "text-[#94A3B8] font-bold text-lg" }, "\u8F09\u5165\u5C08\u5C6C\u540D\u7247\u4E2D..."))),
@@ -8880,155 +8330,16 @@ function App() {
                                         React.createElement("div", { className: "flex-shrink-0" }, selectedVTuber.creatorPortfolioUrl ? (React.createElement("button", { onClick: () => window.open(sanitizeUrl(/^https?:\/\//i.test(selectedVTuber.creatorPortfolioUrl) ? selectedVTuber.creatorPortfolioUrl : "https://" + selectedVTuber.creatorPortfolioUrl), "_blank", "noopener,noreferrer"), className: "w-full lg:w-auto inline-flex items-center justify-center gap-2 bg-[#38BDF8] hover:bg-[#0EA5E9] text-[#0F111A] px-6 py-3 rounded-xl font-black text-sm transition-colors shadow-lg shadow-[#38BDF8]/20" },
                                             React.createElement("i", { className: "fa-solid fa-images" }),
                                             " \u89C0\u770B\u4F5C\u54C1\u96C6")) : (React.createElement("p", { className: "text-sm text-[#BAE6FD] bg-[#08111F]/60 border border-white/10 rounded-xl px-4 py-3" }, "\u5C1A\u672A\u63D0\u4F9B\u4F5C\u54C1\u96C6\u9023\u7D50\uFF0C\u53EF\u5148\u7528\u7AD9\u5167\u79C1\u8A0A\u8A62\u554F\u59D4\u8A17\u8CC7\u8A0A\u3002"))))))))))),
-                currentView === "bulletin" && (React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-8 animate-fade-in-up" },
-                    React.createElement("div", { className: "flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8" },
-                        React.createElement("div", null,
-                            React.createElement("h2", { className: "vnexus-bulletin-title text-2xl font-bold text-white flex items-center gap-2" },
-                                React.createElement("i", { className: "fa-solid fa-bullhorn text-[#A78BFA]" }),
-                                "\u63EA\u5718\u4F48\u544A\u6B04"),
-                            React.createElement("p", { className: "text-[#94A3B8] mt-2 text-xs sm:text-sm leading-relaxed max-w-3xl" },
-                                "\u767C\u5E03\u63EA\u5718\u3001\u627E\u5408\u9069\u7684\u806F\u52D5\u5925\u4F34\u3002",
-                                React.createElement("span", { className: "text-[#F59E0B] font-bold ml-2" }, "\u63EA\u5718\u622A\u6B62\u524D\uFF0C\u8ACB\u5230\u4FE1\u7BB1\u767C\u9001\u6B63\u5F0F\u9080\u8ACB\u624D\u7B97\u6210\u529F\u3002"))),
-                        React.createElement("div", { className: "flex flex-row flex-wrap sm:flex-nowrap gap-3 w-full sm:w-auto" },
-                            React.createElement("button", { onClick: () => {
-                                    if (!isBulletinFormOpen) {
-                                        setNewBulletin({
-                                            id: null,
-                                            content: "",
-                                            collabType: "",
-                                            collabTypeOther: "",
-                                            collabSize: "",
-                                            collabTime: "",
-                                            recruitEndTime: "",
-                                            image: "",
-                                        });
-                                    }
-                                    setIsBulletinFormOpen(!isBulletinFormOpen);
-                                }, className: `${isBulletinFormOpen ? "bg-[#1D2130]" : "bg-[#8B5CF6] hover:bg-[#7C3AED]"} text-white px-3 sm:px-6 py-3 rounded-xl font-bold shadow-sm flex items-center justify-center transition-colors whitespace-nowrap text-sm sm:text-base` },
-                                React.createElement("i", { className: `fa-solid ${isBulletinFormOpen ? "fa-chevron-up" : "fa-pen-nib"} mr-2` }),
-                                isBulletinFormOpen ? "收起揪團" : "我要揪團"),
-                            React.createElement("button", { onClick: () => navigate("collabs"), className: "bg-[#EF4444] hover:bg-[#DC2626] text-white px-3 sm:px-6 py-3 rounded-xl font-bold shadow-sm flex items-center justify-center transition-colors whitespace-nowrap text-sm sm:text-base" },
-                                React.createElement("i", { className: "fa-solid fa-calendar-check mr-2" }),
-                                "\u78BA\u5B9A\u806F\u52D5\u8868"),
-                            React.createElement("button", { type: "button", onClick: () => setIsLeaderboardModalOpen(true), className: "sm:hidden bg-[#F59E0B] hover:bg-[#FBBF24] text-[#0F111A] px-3 py-3 rounded-xl font-black shadow-sm flex items-center justify-center transition-colors whitespace-nowrap", "aria-label": "\u958B\u555F\u63EA\u5718\u6392\u884C\u699C" },
-                                React.createElement("i", { className: "fa-solid fa-trophy mr-1.5" }),
-                                "\u6392\u884C\u699C"))),
-                    React.createElement("button", { type: "button", onClick: () => setIsLeaderboardModalOpen(true), className: "hidden sm:block w-full mb-8 bg-gradient-to-r from-[#422006] via-[#78350F] to-[#422006] border border-[#F59E0B]/45 rounded-2xl p-4 sm:p-5 text-left hover:border-[#F59E0B] hover:shadow-lg hover:shadow-[#F59E0B]/10 transition-all group", "aria-label": "\u958B\u555F\u63EA\u5718\u6392\u884C\u699C" },
-                        React.createElement("div", { className: "flex flex-col md:flex-row md:items-center md:justify-between gap-4" },
-                            React.createElement("div", { className: "flex items-center gap-4 min-w-0" },
-                                React.createElement("div", { className: "w-12 h-12 rounded-2xl bg-[#F59E0B] text-[#0F111A] flex items-center justify-center shadow-sm flex-shrink-0" },
-                                    React.createElement("i", { className: "fa-solid fa-trophy text-xl" })),
-                                React.createElement("div", { className: "min-w-0" },
-                                    React.createElement("p", { className: "text-white text-lg font-black flex items-center gap-2" },
-                                        "\u63EA\u5718\u6392\u884C\u699C ",
-                                        React.createElement("span", { className: "text-xs bg-black/25 text-[#FDE68A] px-2 py-0.5 rounded-full border border-[#F59E0B]/30" }, "TOP \u6392\u884C")),
-                                    React.createElement("p", { className: "text-[#FDE68A] text-sm mt-1 line-clamp-2" }, "\u770B\u770B\u76EE\u524D\u6210\u529F\u4FC3\u6210\u6700\u591A\u806F\u52D5\u7684\u5275\u4F5C\u8005\uFF0C\u9EDE\u64CA\u5373\u53EF\u67E5\u770B\u5B8C\u6574\u6392\u884C\u3002"))),
-                            React.createElement("div", { className: "flex items-center justify-between md:justify-end gap-3 flex-shrink-0" },
-                                React.createElement("div", { className: "flex -space-x-2" },
-                                    leaderboardData.slice(0, 3).map((vt, idx) => (React.createElement("button", { key: vt.id || idx, type: "button", onClick: (e) => { e.stopPropagation(); setSelectedVTuber(vt); navigate(`profile/${vt.id}`); }, className: "rounded-full hover:scale-110 transition-transform focus:outline-none focus:ring-2 focus:ring-[#F59E0B]", title: `查看 ${vt.name || "排行榜創作者"} 的名片`, "aria-label": `查看 ${vt.name || "排行榜創作者"} 的名片` },
-                                        React.createElement("img", { src: sanitizeUrl(vt.avatar), alt: vt.name || "排行榜創作者", className: "w-9 h-9 rounded-full object-cover border-2 border-[#422006] bg-[#11131C]" })))),
-                                    leaderboardData.length === 0 && React.createElement("span", { className: "text-xs text-[#FDE68A]/80 font-bold px-3 py-2 rounded-full bg-black/20 border border-[#F59E0B]/20" }, "\u7B49\u5F85\u7B2C\u4E00\u4F4D\u4E0A\u699C")),
-                                React.createElement("span", { className: "inline-flex items-center gap-2 bg-[#F59E0B] text-[#0F111A] px-4 py-2.5 rounded-xl font-black group-hover:bg-[#FBBF24] transition-colors whitespace-nowrap" },
-                                    "\u67E5\u770B\u6392\u884C\u699C ",
-                                    React.createElement("i", { className: "fa-solid fa-arrow-right" }))))),
-                    isBulletinFormOpen && (React.createElement("div", { id: "bulletin-form", className: "bg-[#181B25]/40 border border-[#2A2F3D] rounded-2xl p-6 sm:p-8 shadow-sm mb-10 animate-fade-in-up" },
-                        React.createElement("div", { className: "flex justify-between items-center mb-6 border-b border-[#2A2F3D] pb-3" },
-                            React.createElement("h3", { className: "text-xl font-bold text-white" }, newBulletin.id ? "編輯揪團文" : "發布新揪團"),
-                            React.createElement("button", { onClick: () => setIsBulletinFormOpen(false), className: "text-[#64748B] hover:text-white" },
-                                React.createElement("i", { className: "fa-solid fa-xmark" }))),
-                        React.createElement("div", { className: "space-y-6" },
-                            React.createElement("div", null,
-                                React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" },
-                                    "\u63EA\u5718\u5167\u5BB9\u8AAA\u660E ",
-                                    React.createElement("span", { className: "text-[#EF4444]" }, "*")),
-                                React.createElement("textarea", { required: true, rows: "4", placeholder: "\u8ACB\u63CF\u8FF0\u60A8\u7684\u806F\u52D5\u4F01\u5283\u5167\u5BB9\u3001\u5E0C\u671B\u7684\u5C0D\u8C61\u689D\u4EF6...", value: newBulletin.content, onChange: (e) => setNewBulletin({
-                                        ...newBulletin,
-                                        content: e.target.value,
-                                    }), className: inputCls + " resize-none" })),
-                            React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-6 gap-5" },
-                                React.createElement("div", { className: "md:col-span-1" },
-                                    React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" },
-                                        "\u806F\u52D5\u985E\u578B ",
-                                        React.createElement("span", { className: "text-[#EF4444]" }, "*")),
-                                    React.createElement("select", { value: newBulletin.collabType, onChange: (e) => setNewBulletin({
-                                            ...newBulletin,
-                                            collabType: e.target.value,
-                                        }), className: inputCls },
-                                        React.createElement("option", { value: "" }, "\u8ACB\u9078\u64C7"),
-                                        PREDEFINED_COLLABS.map((t) => (React.createElement("option", { key: t, value: t }, t))),
-                                        React.createElement("option", { value: "\u5176\u4ED6" }, "\u5176\u4ED6 (\u81EA\u884C\u8F38\u5165)")),
-                                    newBulletin.collabType === "其他" && (React.createElement("input", { type: "text", placeholder: "\u8ACB\u8F38\u5165\u985E\u578B", value: newBulletin.collabTypeOther, onChange: (e) => setNewBulletin({
-                                            ...newBulletin,
-                                            collabTypeOther: e.target.value,
-                                        }), className: inputCls + " mt-2" }))),
-                                React.createElement("div", { className: "md:col-span-1" },
-                                    React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" },
-                                        "\u9810\u4F30\u4EBA\u6578 ",
-                                        React.createElement("span", { className: "text-[#EF4444]" }, "*")),
-                                    React.createElement("select", { value: newBulletin.collabSize, onChange: (e) => setNewBulletin({
-                                            ...newBulletin,
-                                            collabSize: e.target.value,
-                                        }), className: inputCls },
-                                        React.createElement("option", { value: "" }, "\u8ACB\u9078\u64C7"),
-                                        Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (React.createElement("option", { key: n, value: `${n}人` },
-                                            n,
-                                            "\u4EBA"))))),
-                                React.createElement("div", { className: "md:col-span-2" },
-                                    React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" },
-                                        "\u9810\u8A08\u806F\u52D5\u6642\u9593 ",
-                                        React.createElement("span", { className: "text-[#EF4444]" }, "*")),
-                                    React.createElement(DateTimePicker, { value: newBulletin.collabTime, onChange: (val) => setNewBulletin({
-                                            ...newBulletin,
-                                            collabTime: val,
-                                        }), className: inputCls })),
-                                React.createElement("div", { className: "md:col-span-2" },
-                                    React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" },
-                                        "\u63EA\u5718\u622A\u6B62\u6642\u9593 ",
-                                        React.createElement("span", { className: "text-[#EF4444]" }, "*")),
-                                    React.createElement(DateTimePicker, { value: newBulletin.recruitEndTime, onChange: (val) => setNewBulletin({
-                                            ...newBulletin,
-                                            recruitEndTime: val,
-                                        }), className: inputCls }))),
-                            React.createElement("div", { className: "flex flex-col md:flex-row md:items-end justify-between gap-6 pt-2 mt-2" },
-                                React.createElement("div", { className: "flex-1 min-w-0" },
-                                    React.createElement("label", { className: "block text-sm font-bold text-[#CBD5E1] mb-2" },
-                                        "\u9078\u64C7\u9810\u8A2D\u5716 \u6216 \u81EA\u884C\u4E0A\u50B3",
-                                        " ",
-                                        React.createElement("span", { className: "text-[#EF4444]" }, "* (\u5FC5\u9078)")),
-                                    React.createElement("div", { className: "flex flex-col gap-3" },
-                                        defaultBulletinImages.length > 0 && (React.createElement("div", { className: "flex gap-3 overflow-x-auto pb-2 custom-scrollbar items-center" }, defaultBulletinImages.map((img, idx) => (React.createElement("img", { key: idx, src: sanitizeUrl(img), onClick: () => setNewBulletin((p) => ({ ...p, image: img })), className: `w-28 h-16 rounded-lg object-cover cursor-pointer border transition-all flex-shrink-0 ${newBulletin.image === img ? "border-[#8B5CF6] scale-105 shadow-sm opacity-100" : "border-transparent hover:border-gray-500 opacity-50 hover:opacity-100"}`, title: "\u9EDE\u64CA\u5957\u7528\u6B64\u9810\u8A2D\u5716" }))))),
-                                        React.createElement("div", { className: "flex gap-3 items-center" },
-                                            newBulletin.image &&
-                                                !defaultBulletinImages.includes(newBulletin.image) && (React.createElement("div", { className: "relative" },
-                                                React.createElement("img", { src: sanitizeUrl(newBulletin.image), className: "w-12 h-12 rounded-lg object-cover border border-[#2A2F3D]" }),
-                                                React.createElement("button", { type: "button", onClick: () => setNewBulletin((p) => ({ ...p, image: "" })), className: "absolute -top-2 -right-2 bg-[#EF4444] text-white rounded-full w-4 h-4 flex items-center justify-center text-[10px]" },
-                                                    React.createElement("i", { className: "fa-solid fa-xmark" })))),
-                                            React.createElement("div", { className: "relative w-full sm:w-auto flex-shrink-0" },
-                                                React.createElement("input", { type: "file", accept: "image/png, image/jpeg, image/webp", onChange: handleBulletinImageUpload, className: "absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" }),
-                                                React.createElement("button", { type: "button", className: "w-full sm:w-auto px-4 bg-[#181B25] hover:bg-[#1D2130] text-[#CBD5E1] text-sm py-2 rounded-xl border border-[#2A2F3D] transition-colors flex items-center justify-center gap-2" },
-                                                    React.createElement("i", { className: "fa-solid fa-cloud-arrow-up" }),
-                                                    " ",
-                                                    "\u81EA\u884C\u4E0A\u50B3\u5716\u7247")),
-                                            newBulletin.image && (React.createElement("button", { type: "button", onClick: () => setNewBulletin((p) => ({ ...p, image: "" })), className: "text-xs text-[#EF4444] hover:text-red-300 border border-[#EF4444]/30 bg-[#EF4444]/10 px-3 py-2 rounded-lg font-bold transition-colors" }, "\u53D6\u6D88\u9078\u53D6\u5716\u7247"))))),
-                                React.createElement("div", { className: "flex gap-3" },
-                                    React.createElement("button", { onClick: () => setIsBulletinFormOpen(false), className: "px-6 py-3 text-[#94A3B8] hover:text-white font-bold" }, "\u53D6\u6D88"),
-                                    React.createElement("button", { onClick: handlePostBulletin, className: "bg-[#8B5CF6] hover:bg-[#8B5CF6] text-white px-8 py-3 rounded-xl font-bold shadow-sm transition-transform h-fit whitespace-nowrap" }, newBulletin.id ? "儲存修改" : "發布揪團")))))),
-                    React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-4 mb-6 border-b border-[#2A2F3D]" },
-                        React.createElement("button", { onClick: () => setBulletinFilter("All"), className: `px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap transition-colors ${bulletinFilter === "All" ? "bg-[#8B5CF6] text-white shadow-sm" : "bg-[#181B25] text-[#94A3B8] hover:bg-[#1D2130]"}` }, "\u5168\u90E8\u63EA\u5718"),
-                        activeBulletinTypes.map((t) => (React.createElement("button", { key: t, onClick: () => setBulletinFilter(t), className: `px-4 py-2 rounded-xl font-bold text-sm whitespace-nowrap transition-colors ${bulletinFilter === t ? "bg-[#8B5CF6] text-white shadow-sm" : "bg-[#181B25] text-[#94A3B8] hover:bg-[#1D2130]"}` }, t)))),
-                    isLoadingActivities ? (React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-6" }, [1, 2, 3, 4].map((n) => (React.createElement(BulletinSkeleton, { key: n }))))) : filteredDisplayBulletins.length === 0 ? (React.createElement("p", { className: "text-center text-[#64748B] mt-20" }, "\u9084\u6C92\u6709\u76F8\u95DC\u63EA\u5718\u3002\u60F3\u627E\u540C\u597D\u4E00\u8D77\u73A9\uFF0C\u5C31\u5148\u767C\u8D77\u4E00\u500B\u4F01\u5283\u5427\u3002")) : (React.createElement("div", { className: "grid grid-cols-1 md:grid-cols-2 gap-6" }, filteredDisplayBulletins.map((b) => (React.createElement(BulletinCard, { key: b.id, b: b, user: user, isVerifiedUser: isVerifiedUser, onNavigateProfile: (vtuber, isFromApplicants) => {
-                            if (vtuber && vtuber.id) {
-                                if (isFromApplicants)
-                                    setOpenBulletinModalId(b.id);
-                                else
-                                    setOpenBulletinModalId(null);
-                                setSelectedVTuber(vtuber);
-                                navigate(`profile/${vtuber.id}`);
-                            }
-                            else {
-                                showToast("找不到該名片！");
-                            }
-                        }, onApply: (id, isApplying) => handleApplyBulletin(id, isApplying, b.userId), onInvite: handleOpenCollabModal, onDeleteBulletin: handleDeleteBulletin, onEditBulletin: handleEditBulletin, openModalId: openBulletinModalId, onClearOpenModalId: () => setOpenBulletinModalId(null), currentView: currentView }))))))),
+                currentView==="bulletin" && React.createElement("section",{className:"nx-squads"},
+                    React.createElement(BoardHead,{list:displayBulletins,filter:bulletinFilter,update:setBulletinFilter,
+                        create:startSquad,events:()=>navigate('collabs'),ranking:()=>setIsLeaderboardModalOpen(true)}),
+                    isBulletinFormOpen && React.createElement(SquadForm,{form:newBulletin,patch:change=>setNewBulletin(v=>({...v,...change})),
+                        upload:handleBulletinImageUpload,close:()=>setIsBulletinFormOpen(false),save:handlePostBulletin,
+                        choices:PREDEFINED_COLLABS,defaults:defaultBulletinImages,profile:myProfile,DatePicker:DateTimePicker}),
+                    React.createElement("div",{className:"nx-wide sq-list"},
+                        isLoadingActivities?React.createElement(BulletinSkeleton):filteredDisplayBulletins.length
+                          ?filteredDisplayBulletins.map(renderTeam)
+                          :React.createElement("p",{className:"nx-empty"},"目前沒有這類揪團。可以發起新組隊，或切換至其他類型。"))),
                 currentView === "collabs" && (React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-8 animate-fade-in-up" },
                     React.createElement("div", { className: "flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 border-b border-[#2A2F3D] pb-4" },
                         React.createElement("h2", { className: "text-3xl font-extrabold text-white flex items-center gap-3" },
@@ -9259,68 +8570,10 @@ function App() {
                                 uniqueIds.length,
                                 " \u4EBA")));
                     };
-                    return (React.createElement("div", { className: "max-w-3xl mx-auto px-4 py-6 animate-fade-in-up" },
-                        React.createElement("div", { className: "mb-4 rounded-2xl border border-[#2A2F3D] bg-[#181B25]/70 px-4 py-3 flex items-center justify-between gap-3" },
-                            React.createElement("div", { className: "min-w-0" },
-                                React.createElement("h2", { className: "text-lg sm:text-xl font-black text-white flex items-center gap-2" },
-                                    React.createElement("i", { className: "fa-solid fa-bolt text-[#F59E0B]" }),
-                                    " 24H \u52D5\u614B\u7246"),
-                                React.createElement("p", { className: "text-[#94A3B8] text-xs mt-1 leading-relaxed max-w-xl" }, "\u770B\u770B\u8AB0\u6B63\u5728\u76F4\u64AD\u3001\u60F3\u63EA\u5718\u3001\u627E\u4EBA\u804A\u5929\u6216\u5206\u4EAB\u8FD1\u6CC1\u3002\u9EDE\u982D\u50CF\u5C31\u80FD\u5FEB\u901F\u9032\u5165\u5C0D\u65B9\u8CC7\u6599\u9032\u884C\u79C1\u8A0A\u4E92\u52D5\u3002"))),
-                        React.createElement("div", { className: "mb-4 bg-[#181B25]/80 border border-[#2A2F3D] rounded-2xl px-4 py-3" },
-                            React.createElement("div", { className: "vnexus-story-strip flex gap-4 overflow-x-auto pb-5 vnexus-drag-scroll items-start", style: STORY_STRIP_STYLE, onMouseDown: (e) => {
-                                    const el = e.currentTarget;
-                                    el.dataset.dragging = "1";
-                                    el.dataset.dragStartX = String(e.pageX);
-                                    el.dataset.dragScrollLeft = String(el.scrollLeft);
-                                    el.dataset.dragMoved = "0";
-                                    el.classList.add("is-dragging");
-                                }, onMouseMove: (e) => {
-                                    const el = e.currentTarget;
-                                    if (el.dataset.dragging !== "1")
-                                        return;
-                                    e.preventDefault();
-                                    const startX = Number(el.dataset.dragStartX || 0);
-                                    const startLeft = Number(el.dataset.dragScrollLeft || 0);
-                                    const delta = e.pageX - startX;
-                                    if (Math.abs(delta) > 4)
-                                        el.dataset.dragMoved = "1";
-                                    el.scrollLeft = startLeft - delta;
-                                }, onMouseUp: (e) => {
-                                    const el = e.currentTarget;
-                                    el.dataset.dragging = "0";
-                                    el.classList.remove("is-dragging");
-                                }, onMouseLeave: (e) => {
-                                    const el = e.currentTarget;
-                                    el.dataset.dragging = "0";
-                                    el.classList.remove("is-dragging");
-                                }, onClickCapture: (e) => {
-                                    const el = e.currentTarget;
-                                    if (el.dataset.dragMoved === "1") {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        el.dataset.dragMoved = "0";
-                                    }
-                                } }, storyRingUsers.length === 0 ? (React.createElement("div", { className: "flex items-center text-[#94A3B8] text-sm py-3" }, "\u76EE\u524D\u9084\u6C92\u6709\u8FD1\u671F\u66F4\u65B0\u7684\u5275\u4F5C\u8005\u3002")) : (storyRingUsers.map((v) => {
-                                const hasActiveStory = activeStoryIds.has(v.id);
-                                const storyViewed = hasActiveStory && isStatusStoryViewed(v);
-                                const isLiveMsg = hasActiveStory && String(v.statusMessage || "").includes('🔴');
-                                const ringClass = hasActiveStory && !storyViewed
-                                    ? (isLiveMsg ? 'bg-[#EF4444]' : 'bg-[#F59E0B]')
-                                    : 'bg-transparent border border-[#2A2F3D]';
-                                const titleText = hasActiveStory
-                                    ? (storyViewed ? `${v.name || '創作者'} 的動態已看過` : String(v.statusMessage || ''))
-                                    : `${v.name || '創作者'} 最近更新了名片資料`;
-                                return (React.createElement("div", { key: `story-ring-${v.id}`, className: "vnexus-story-item flex-shrink-0 w-20 text-center group", style: STORY_ITEM_STYLE, title: titleText },
-                                    React.createElement("button", { type: "button", onClick: () => { if (hasActiveStory)
-                                            markStatusStoryViewed(v); setSelectedVTuber(v); navigate(`profile/${v.id}`); }, className: "vnexus-story-avatar-button block w-full", "aria-label": `查看 ${v.name || "創作者"} 的名片` },
-                                        React.createElement("div", { className: `w-14 h-14 mx-auto rounded-full p-[2px] ${ringClass}` },
-                                            React.createElement("div", { className: "w-full h-full rounded-full bg-[#11131C] p-[2px]" },
-                                                React.createElement("img", { src: sanitizeUrl(v.avatar), className: "w-full h-full rounded-full object-cover", onError: (e) => { applyVnexusImageFallback(e.currentTarget); }, alt: v.name || "創作者" })))),
-                                    React.createElement("button", { type: "button", onClick: () => { if (hasActiveStory)
-                                            markStatusStoryViewed(v); setSelectedVTuber(v); navigate(`profile/${v.id}`); }, className: `vnexus-story-name-button transition-colors ${hasActiveStory ? 'group-hover:text-[#F59E0B]' : 'group-hover:text-[#CBD5E1]'}`, style: STORY_NAME_BUTTON_STYLE },
-                                        React.createElement("span", { className: "vnexus-story-primary-line", style: STORY_PRIMARY_LINE_STYLE }, getStoryCircleNameText(v, "創作者")),
-                                        React.createElement("span", { className: "vnexus-story-secondary-line", style: STORY_SECONDARY_LINE_STYLE }, hasActiveStory ? getStoryCirclePreviewText(v, "動態") : "近期更新"))));
-                            })))),
+                    return (React.createElement("div", {className:"nx-wall-page"},
+                        React.createElement(StoryHeader,{stories:storyRingUsers,profiles:realVtubers.filter(v=>isVisible(v,null)),
+                            open:viewCard, compose:()=>setIsStoryComposerOpen(true),seen:isStatusStoryViewed}),
+                        React.createElement("section",{className:"nx-stream"},
                         isVerifiedUser && myProfile && (React.createElement("div", { className: "mb-4 bg-[#181B25]/55 border-y sm:border border-[#2A2F3D] sm:rounded-2xl px-4 sm:px-5 py-4" },
                             React.createElement("form", { onSubmit: async (e) => {
                                     const willPost = storyInput.trim();
@@ -9344,7 +8597,7 @@ function App() {
                         !isVerifiedUser && (React.createElement("div", { className: "mb-4 bg-[#181B25]/45 border border-[#2A2F3D] rounded-2xl px-4 py-3 text-xs text-[#94A3B8] flex items-center gap-2" },
                             React.createElement("i", { className: "fa-solid fa-circle-info text-[#F59E0B]" }),
                             "\u901A\u904E\u540D\u7247\u8A8D\u8B49\u5F8C\uFF0C\u5C31\u80FD\u76F4\u63A5\u5728\u9019\u88E1\u767C\u5E03 24H \u52D5\u614B\u3002")),
-                        React.createElement("div", { className: "bg-[#181B25]/55 border border-[#2A2F3D] rounded-2xl overflow-hidden divide-y divide-[#2A2F3D]" }, activeStoryUsers.length === 0 ? (React.createElement("div", { className: "text-center py-14 px-5" },
+                        React.createElement("div", { className: "nx-feed bg-[#181B25]/55 border border-[#2A2F3D] rounded-2xl overflow-hidden divide-y divide-[#2A2F3D]" }, activeStoryUsers.length === 0 ? (React.createElement("div", { className: "text-center py-14 px-5" },
                             React.createElement("div", { className: "w-14 h-14 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/20 text-[#F59E0B] mx-auto mb-4 flex items-center justify-center" },
                                 React.createElement("i", { className: "fa-solid fa-comment-dots text-xl" })),
                             React.createElement("p", { className: "text-[#F8FAFC] font-bold" }, "\u76EE\u524D\u6C92\u6709 24H \u52D5\u614B"),
@@ -9358,13 +8611,14 @@ function App() {
                             const isCommentsOpen = !!openStatusCommentKeys[commentKey];
                             return (React.createElement("article", { key: v.id, className: "px-4 sm:px-5 py-4 hover:bg-[#1D2130]/55 transition-colors" },
                                 React.createElement("div", { className: "flex gap-3 sm:gap-4" },
-                                    React.createElement("button", { type: "button", onClick: () => { setSelectedVTuber(v); navigate(`profile/${v.id}`); }, className: "flex-shrink-0 self-start", title: "\u67E5\u770B\u540D\u7247" },
+                                    React.createElement("button", { type: "button", onClick: () => { viewCard(v); }, className: "flex-shrink-0 self-start", title: "\u67E5\u770B\u540D\u7247" },
                                         React.createElement("img", { src: sanitizeUrl(v.avatar), className: `w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border ${isLiveMsg ? 'border-[#EF4444] ring-2 ring-red-500/25' : 'border-[#2A2F3D] hover:border-[#F59E0B]/70'} transition-colors`, onError: (e) => { applyVnexusImageFallback(e.currentTarget); } })),
                                     React.createElement("div", { className: "min-w-0 flex-1" },
                                         React.createElement("div", { className: "flex items-center gap-2 min-w-0 text-xs text-[#94A3B8] mb-1" },
                                             React.createElement("span", { className: "font-bold text-[#CBD5E1] truncate" }, v.name),
                                             React.createElement("span", { className: "text-[#64748B]" }, "\u00B7"),
                                             React.createElement("span", { className: "flex-shrink-0" }, formatRelativeTime(v.statusMessageUpdatedAt)),
+                                        React.createElement(Remaining,{story:v}),
                                             isLiveMsg && (React.createElement("span", { className: "flex-shrink-0 inline-flex items-center gap-1 rounded-full bg-[#EF4444]/15 text-[#FCA5A5] border border-[#EF4444]/20 px-2 py-0.5 text-[10px] font-bold" },
                                                 React.createElement("i", { className: "fa-solid fa-satellite-dish text-[9px]" }),
                                                 " LIVE"))),
@@ -9395,9 +8649,9 @@ function App() {
                                                 React.createElement("span", { className: "text-[#C4B5FD] font-bold" }, "\uD83D\uDC4B +1\uFF1A"),
                                                 renderReactionNames(v.statusReactions?.plus_one))))),
                                         isCommentsOpen && (React.createElement(StatusCommentsBox, { storyOwner: v, currentUser: user, myProfile: myProfile, isAdmin: isAdmin, isVerifiedUser: isVerifiedUser, realVtubers: realVtubers, showToast: showToast }))))));
-                        })))));
+                        }))))));
                 })(),
-                currentView === "match" && (React.createElement(MatchPage, { vtubers: displayVtubers, navigate: navigate, showToast: showToast, currentUser: user, setSelectedVTuber: setSelectedVTuber, onBraveInvite: handleBraveInvite, isVerifiedUser: isVerifiedUser })),
+                currentView === "match" && (React.createElement(MatchPage, { vtubers: realVtubers, navigate: navigate, showToast: showToast, currentUser: user, setSelectedVTuber: setSelectedVTuber, onBraveInvite: handleBraveInvite, isVerifiedUser: isVerifiedUser })),
                 currentView === "blacklist" && (React.createElement("div", { className: "max-w-5xl mx-auto px-4 py-8 animate-fade-in-up" },
                     React.createElement("div", { className: "bg-[#2A1418]/30 border border-red-900 rounded-2xl p-8 sm:p-12 text-center shadow-sm relative overflow-hidden" },
                         React.createElement("div", { className: "absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-red-600 via-orange-600 to-red-600" }),
@@ -9452,6 +8706,12 @@ function App() {
                             "\u5C0D\u65B9\u4E3B\u8981\u6642\u6BB5\uFF1A",
                             formatSchedule(selectedVTuber))),
                     React.createElement("div", { className: "p-6" },
+                        React.createElement("button", { type:"button", className:"ns-save-draft", onClick: () => {
+                            if (!inviteMessage.trim()) return showToast("請先輸入邀請內容");
+                            if (!saveDraft(selectedVTuber.id,inviteMessage)) return showToast("瀏覽器無法暫存草稿");
+                            setIsCollabModalOpen(false);
+                            showToast("草稿已保留在此分頁，可從個人選單開啟");
+                        }}, "暫存草稿"),
                         React.createElement("textarea", { rows: "5", placeholder: "\u55E8\uFF01\u6211\u60F3\u9080\u8ACB\u4F60\u4E00\u8D77\u73A9...", value: inviteMessage, onChange: (e) => setInviteMessage(e.target.value), className: inputCls + " resize-none mb-4" }),
                         React.createElement("div", { className: "flex gap-3" },
                             React.createElement("button", { onClick: () => setIsCollabModalOpen(false), className: "flex-1 bg-[#181B25] hover:bg-[#1D2130] text-white py-3 rounded-xl font-bold transition-colors" }, "\u53D6\u6D88"),
@@ -9496,6 +8756,7 @@ function App() {
                                         localStorage.setItem(lastMsgKey, Date.now().toString());
                                         showToast("✅ 邀請已發送！並已儲存至寄件備份");
                                         setIsCollabModalOpen(false);
+                                        saveDraft(selectedVTuber.id, "");
                                         setInviteMessage("");
                                     }
                                     catch (err) {
@@ -9679,7 +8940,7 @@ function App() {
                                         " | \u9EDE\u64CA\u67E5\u770B\u540D\u7247"))),
                             React.createElement("i", { className: "fa-solid fa-chevron-right text-gray-600 group-hover:text-[#A78BFA] transition-colors" })));
                     }))))),
-            user && !chatTarget && (React.createElement("div", { className: "fixed bottom-4 right-4 z-[90]" },
+            user && !chatTarget && (React.createElement("div", { className: "ns-chat fixed bottom-4 right-4 z-[90]" },
                 isChatListOpen && (React.createElement("div", { className: "absolute bottom-16 right-0 w-[90vw] sm:w-80 bg-[#0F111A] border border-[#2A2F3D] rounded-2xl shadow-sm overflow-hidden animate-fade-in-up" },
                     React.createElement("div", { className: "bg-[#8B5CF6] p-3 flex justify-between items-center text-white shadow-md" },
                         React.createElement("span", { className: "font-bold text-sm flex items-center gap-2" },
@@ -9688,7 +8949,7 @@ function App() {
                         React.createElement("button", { onClick: () => setIsChatListOpen(false), className: "hover:bg-[#7C3AED] w-6 h-6 rounded-full flex items-center justify-center transition-colors" },
                             React.createElement("i", { className: "fa-solid fa-xmark" }))),
                     React.createElement(ChatListContent, { currentUser: user, vtubers: typeof realVtubers !== "undefined" ? realVtubers : [], onOpenChat: handleOpenChat, onDeleteChat: handleDeleteChat, allChatRooms: allChatRooms }))),
-                React.createElement("button", { onClick: () => setIsChatListOpen(!isChatListOpen), className: "bg-[#8B5CF6] hover:bg-[#8B5CF6] text-white w-14 h-14 rounded-full shadow-sm flex items-center justify-center transition-transform border border-[#A78BFA]/30 relative" },
+                React.createElement("button", { "aria-label":"私訊列表", onClick: () => setIsChatListOpen(!isChatListOpen), className: "bg-[#8B5CF6] hover:bg-[#8B5CF6] text-white w-14 h-14 rounded-full shadow-sm flex items-center justify-center transition-transform border border-[#A78BFA]/30 relative" },
                     React.createElement("i", { className: `fa-solid ${isChatListOpen ? "fa-xmark text-xl" : "fa-message text-2xl"}` }),
                     !isChatListOpen && hasUnreadChat && (React.createElement("span", { className: "absolute -top-1 -right-1 flex h-5 w-5" },
                         React.createElement("span", { className: "animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" }),
@@ -9706,8 +8967,14 @@ function App() {
                     setSelectedVTuber(vt);
                     navigate(`profile/${vt.id}`);
                 } })),
-            React.createElement("footer", { className: "py-6 border-t border-[#2A2F3D] text-[#64748B] text-sm" },
+            currentView !== "admin" && React.createElement("footer", { className: "py-6 border-t border-[#2A2F3D] text-[#64748B] text-sm" },
                 React.createElement("div", { className: "max-w-6xl mx-auto px-4 flex flex-col items-center justify-center gap-1 text-center" },
+                    React.createElement("nav",{className:"nx-foot"},
+                        React.createElement("button",{onClick:()=>navigate("home")},"V-NEXUS"),
+                        React.createElement("button",{onClick:()=>setIsUpdatesModalOpen(true)},"最新消息"),
+                        React.createElement("button",{onClick:()=>setIsRulesModalOpen(true)},"聯動規範"),
+                        React.createElement("button",{onClick:()=>navigate("collabs")},"聯動時間表"),
+                        React.createElement("button",{onClick:()=>setIsTipsModalOpen(true)},"聯動小技巧")),
                     React.createElement("p", { className: "text-xs tracking-wide" }, "\u672C\u7DB2\u9801\u7531 Gemini Pro\u3001Chatgpt\u8F14\u52A9\u751F\u6210\uFF5C\u4F01\u5283\u8005 \u5F9EAPEX\u6B78\u4F86\u7684Dasa"),
                     React.createElement("p", null,
                         "\u00A9 ",
