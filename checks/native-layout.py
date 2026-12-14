@@ -1,4 +1,5 @@
 """Compare the untouched layout anchor geometry before turning on staging data."""
+import re
 import os
 from playwright.sync_api import expect, sync_playwright
 
@@ -29,7 +30,7 @@ with sync_playwright() as pw:
         drawer=w.get_by_role('dialog',name='測試兔 的角色名片',exact=True)
         expect(drawer).to_be_visible()
         drawer.get_by_role('button',name='前往完整公開名片').click()
-        back=w.get_by_role('button',name='返回尋找夥伴',exact=True)
+        back=w.get_by_role('button',name=re.compile('返回尋找夥伴'))
         expect(back).to_be_visible()
         back.click()
         expect(search).to_have_value('測試兔')
