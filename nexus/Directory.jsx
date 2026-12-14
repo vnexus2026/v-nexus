@@ -112,7 +112,7 @@ export function CardDrawer({v,close,open,invite,chat,history,schedule,user,onlin
     <button className="nx-btn mint" onClick={choose(invite)}><Send/>邀約聯動</button></div>}
    <h3><CalendarDays size={18}/>近期開團紀錄</h3>
    {history.length?history.map(t=><div className="nx-record" key={t.id}><small className="nx-num">{clockText(t.collabTime||t.startTimestamp)}</small><p>{t.content||t.title}</p></div>):<p>目前沒有公開的招募或聯動行程。</p>}
-   <button className="nx-link" onClick={choose(open)}>前往完整公開名片 <ArrowRight size={16}/></button>
+   <button className="nx-link" onClick={()=>open(v)}>前往完整公開名片 <ArrowRight size={16}/></button>
   </div>
  </section>
  </dialog>
