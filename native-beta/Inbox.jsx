@@ -1,3 +1,4 @@
+import {PageLink} from '../nexus/PageLink.jsx';
 import React,{useState,useEffect,useRef} from 'react';
 import {PageHeading} from '../nexus/Directory.jsx';
 import {useSession,useTask,useLive,ms,time} from './shared.jsx';
@@ -37,13 +38,13 @@ export function Inbox({notices}) {
   const [busy,run]=useTask();
   return <section className="nx-wide nb-stack">
     <PageHeading en="NOTIFICATIONS" title="站內通知">
-      <button className="nx-btn wire" onClick={()=>go('messages')}>私訊列表</button>
+      <PageLink className="nx-btn wire" to="messages" navigate={go}>私訊列表</PageLink>
       <button className="nx-btn mint" disabled={busy||!notices.some(n=>n.unread)}
         onClick={()=>run(()=>api.markRead(),'已全部標為已讀。')}>全部標為已讀</button>
     </PageHeading>
-    {notices.map(n=><button key={n.id} className="nb-box nb-notice" onClick={()=>go(n.route)}>
+    {notices.map(n=><PageLink key={n.id} className="nb-box nb-notice" to={n.route} navigate={go}>
       <strong>{n.unread?'未讀 · ':''}{n.text}</strong><time>{time(n.at)}</time>
-    </button>)}
+    </PageLink>)}
     {!notices.length&&<p>目前沒有新通知。</p>}
   </section>;
 }
@@ -81,7 +82,7 @@ export function Messages({peer,invite,threads}) {
   for (const id of conversations.keys()) if (!people.has(id)) people.set(id,'測試夥伴');
   return <section className="nx-wide">
     <PageHeading en="DIRECT MESSAGES" title="一對一私訊">
-      <button className="nx-btn wire" onClick={()=>go('inbox')}>站內通知</button>
+      <PageLink className="nx-btn wire" to="inbox" navigate={go}>站內通知</PageLink>
     </PageHeading>
     <div className="nb-chat">
       <div className="nb-stack">
@@ -90,8 +91,8 @@ export function Messages({peer,invite,threads}) {
           {[...people].map(([id,name])=><option key={id} value={id}>{name}</option>)}
         </select></label>
         <h3>我的對話</h3>
-        {[...conversations.keys()].map(id=><button className="nx-link" key={id} aria-pressed={id===peer}
-          onClick={()=>go('messages/'+id)}>{people.get(id)}</button>)}
+        {[...conversations.keys()].map(id=><PageLink className="nx-link" key={id} aria-current={id===peer?'page':undefined}
+          to={'messages/'+id} navigate={go}>{people.get(id)}</PageLink>)}
         {!threads.length&&<p>還沒有對話。</p>}
       </div>
       {people.has(peer)?<Conversation key={peer+invite} peer={peer} invite={invite} thread={conversations.get(peer)}/>:

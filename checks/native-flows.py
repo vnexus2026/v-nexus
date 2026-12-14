@@ -1,5 +1,6 @@
 """Run with scripts/check-native-beta.sh against fresh local emulator fixtures only."""
 import os
+from urllib.parse import urlsplit
 from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 
@@ -7,14 +8,35 @@ site = "http://127.0.0.1:3415/"
 allowed = (site, "http://127.0.0.1:9099/", "http://127.0.0.1:8080/")
 errors = []
 expect.set_options(timeout=12000)
+paths = {"home": "", "grid": "partners/", "dashboard": "profile/", "status_wall": "stories/",
+         "commission-board": "commissions/", "commissions": "creators/", "bulletin": "bulletin/",
+         "admin": "admin/", "inbox": "inbox/", "messages": "messages/", "collabs": "collabs/",
+         "articles": "articles/", "guide": "guide/"}
 
 
 def button(page, name):
     return page.get_by_role("button", name=name, exact=True)
 
 
+def link(page, name):
+    return page.get_by_role("link", name=name, exact=True)
+
+
 def view(page, name):
-    page.evaluate("(key) => location.hash = key", name)
+    query = urlsplit(page.url).query
+    if page.locator(".ns-staff").is_visible():
+        link(page, "回到前台").click()
+    if name in ("dashboard", "inbox", "messages", "collabs", "commissions", "guide"):
+        button(page, "個人選單").click()
+        menu = ".ns-menu-user"
+    elif page.viewport_size["width"] < 900:
+        button(page, "網站導覽").click()
+        menu = ".ns-short"
+    else:
+        menu = ".ns-desktop"
+    href = f"/{paths[name]}?{query}"
+    page.locator(f'{menu} a[href="{href}"]').click()
+    expect(page).to_have_url(site + href[1:])
     expect(page.locator("main")).to_have_attribute("data-vnexus-view", name)
 
 
@@ -23,7 +45,9 @@ def enter(browser, width, account, route):
     page.set_default_timeout(12000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route("**/*", lambda req: req.continue_() if req.request.url.startswith(allowed) else req.abort())
-    page.goto(f"{site}?tester={account}#{route}")
+    response = page.goto(f"{site}{paths[route]}?tester={account}")
+    assert response.status == 200, page.url
+    expect(page.locator("main")).to_have_attribute("data-vnexus-view", route)
     expect(page.locator("iframe, .ns-mode")).to_have_count(0)
     expect(page.locator("body")).not_to_contain_text("測試兔")
     page.locator("button.ns-login").click()
@@ -34,7 +58,7 @@ def check_layout(page):
     expect(page.locator('[role="alert"]')).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), page.url
     if os.environ.get("VN_SCREEN_DIR"):
-        name = page.url.split("#")[-1].split("/")[0]
+        name = urlsplit(page.url).path.split("/")[1] or "home"
         page.screenshot(path=f"{os.environ['VN_SCREEN_DIR']}/{page.viewport_size['width']}-{name}.png")
 
 
@@ -65,20 +89,22 @@ def flow(browser, width):
         expect(button(new, "提交認證")).to_be_enabled()
         view(new, "grid")
         button(new, f"查看 {name} 的名片").click()
-        button(new.get_by_role("dialog"), "邀約聯動").click()
+        link(new.get_by_role("dialog"), "邀約聯動").click()
+        assert urlsplit(new.url).path.endswith("/invite/"), new.url
         expect(new.get_by_label("私訊內容")).to_have_value("嗨！想邀請你一起聯動，方便聊聊主題和時間嗎？")
         button(new, "送出私訊").click()
         expect(new.locator(".nb-log")).to_contain_text("想邀請你一起聯動")
-        button(a, "通知").click()
+        link(a, "通知").click()
         expect(a.locator("main")).to_contain_text("新手測試 傳來私訊")
         view(reviewer, "messages")
         expect(reviewer.locator("main")).to_contain_text("還沒有對話")
         new.close()
         print("PASS: first card and first invite, unrelated reviewer has no thread", flush=True)
     reviewer.close()
-    view(a, "admin")
-    expect(a.get_by_text("需要管理員權限")).to_be_visible()
-    expect(button(a, "通過認證")).to_have_count(0)
+    blocked = enter(browser, width, "member", "admin")
+    expect(blocked.get_by_text("需要管理員權限")).to_be_visible()
+    expect(button(blocked, "通過認證")).to_have_count(0)
+    blocked.close()
     view(a, "dashboard")
     expect(nick).to_have_value(name)
     print(f"PASS {width}px: save card, reviewer-only approval, live result", flush=True)
@@ -86,19 +112,26 @@ def flow(browser, width):
     b = enter(browser, width, "other", "grid")
     peer = button(b, f"查看 {name} 的名片")
     peer.click()
-    button(b, "私訊聊聊").click()
+    link(b, "私訊聊聊").click()
+    if width == 1440:
+        chat_url = b.url
+        assert "/messages/" in chat_url and "#" not in chat_url, chat_url
+        assert b.reload().status == 200
+        expect(b).to_have_url(chat_url)
+        expect(b.get_by_label("私訊內容")).to_have_count(0)
+        b.locator("button.ns-login").click()
     msg = f"測試訊息 {token}"
     b.get_by_label("私訊內容").fill(msg)
     button(b, "送出私訊").click()
     expect(b.locator(".nb-log")).to_contain_text(msg)
     check_layout(b)
-    button(a, "通知").click()
+    link(a, "通知").click()
     a.locator(".nb-notice").filter(has_text="測試兔 傳來私訊").click()
     expect(a.locator(".nb-log")).to_contain_text(msg)
     a.get_by_label("私訊內容").fill("收到 "+token)
     button(a, "送出私訊").click()
     expect(b.locator(".nb-log")).to_contain_text("收到 "+token)
-    button(b, "通知").click()
+    link(b, "通知").click()
     button(b, "全部標為已讀").click()
     expect(button(b, "全部標為已讀")).to_be_disabled()
     print(f"PASS {width}px: two-way live messages and private inbox read state", flush=True)
@@ -158,12 +191,15 @@ def flow(browser, width):
         expect(a.get_by_role("heading",name=title+" 更新 · 已下架",exact=True)).to_be_visible()
         print(f"PASS {width}px: {key} create/edit/respond/withdraw/archive and visibility", flush=True)
 
-    view(a, "dashboard")
+    for target in ("commissions", "articles", "guide", "dashboard"):
+        view(a, target)
+        check_layout(a)
     nick.fill(name+" 更新")
     button(a, "儲存名片").click()
     expect(a.locator("main")).to_contain_text("尚未送審")
     button(a, "個人選單").click()
     button(a, "登出").click()
+    expect(a).to_have_url(site+"partners/?tester=member")
     expect(a.locator("button.ns-login")).to_be_visible()
     expect(a.locator("body")).not_to_contain_text(name)
     expect(a.locator("body")).not_to_contain_text(msg)

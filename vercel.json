@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/profile/([A-Za-z0-9_-]{1,128}/?)", "destination": "/profile/card.html" },
+    { "source": "/messages/([A-Za-z0-9_-]{1,128}/?)", "destination": "/messages/index.html" },
+    { "source": "/messages/([A-Za-z0-9_-]{1,128}/invite/?)", "destination": "/messages/index.html" }
+  ],
   "git": {
     "deploymentEnabled": {
       "dot/v2-firebase-integration": false,

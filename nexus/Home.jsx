@@ -2,6 +2,7 @@ import React,{useRef,useState} from 'react';
 import {ArrowRight, ArrowUpRight, ChevronRight, Clock, Heart, IdCard, Plus, Radar as RadarIcon, Signal, Layers, Shuffle, CalendarDays, ShieldCheck, BadgeCheck, Bell, MessageSquareText, UserRoundSearch, PenLine, ChevronLeft} from 'lucide-react';
 import {Slots,clockText,seatsOf} from './Squad.jsx';
 import {useFavorites} from './favorites.js';
+import {PageLink} from './PageLink.jsx';
 import mark from './mark.svg';
 import './home.css';
 
@@ -20,7 +21,7 @@ export function Radar({stories,profiles,open,compose,navigate,wall=false,seen=()
  return <section className="nx-radar">
   <div className="nx-wide nx-radarline">
    <div className="nx-rlabel"><h2><RadarIcon size={22}/>24H 動態</h2>
-    {wall?<small>動態雷達</small>:<button onClick={()=>navigate('status_wall')}>查看全部 <ArrowRight size={14}/></button>}
+    {wall?<small>動態雷達</small>:<PageLink to="status_wall" navigate={navigate}>查看全部 <ArrowRight size={14}/></PageLink>}
    </div>
    <div className="nx-rtrack" ref={track}>
     <button className="nx-face post" onClick={compose}><span><Plus size={23}/></span><strong>發佈動態</strong></button>
@@ -39,8 +40,8 @@ export function Radar({stories,profiles,open,compose,navigate,wall=false,seen=()
  </section>
 }
 
-function Heading({Icon,title,link,action,other}){
- return <div className="nx-head"><h2><Icon/>{title}</h2>{other}<button className="nx-link" onClick={action}>{link}<ArrowRight size={15}/></button></div>
+function Heading({Icon,title,link,to,navigate,other}){
+ return <div className="nx-head"><h2><Icon/>{title}</h2>{other}<PageLink className="nx-link" to={to} navigate={navigate}>{link}<ArrowRight size={15}/></PageLink></div>
 }
 export function HeroHome({profiles,partners,creators,navigate,open,onCreateBulletin,formatSchedule,stories,compose,
  teams,renderTeam,onlineCount,requests,events,stats,user,feedback,updates,rules,unread,progress,seen,shuffle,viewApplicants,beta=false}) {
@@ -53,10 +54,10 @@ export function HeroHome({profiles,partners,creators,navigate,open,onCreateBulle
   <LobbyHero beta={beta} {...{team,count,onlineCount,profiles,viewApplicants,open,onCreateBulletin,navigate}}/>
   <Radar {...{profiles,stories,open,compose,navigate,seen}}/>
   <div className="nx-wide nx-lobby">
-   <section className="nx-queue"><Heading Icon={Layers} title="組隊列隊" link="全部揪團" action={()=>navigate('bulletin')}/>
-    <div className="sq-list">{teams.length?teams.slice(0,3).map(renderTeam):<button className="nx-empty" onClick={onCreateBulletin}>還沒有招募，發起第一個組隊 <Plus/></button>}</div>
+   <section className="nx-queue"><Heading Icon={Layers} title="組隊列隊" link="全部揪團" to="bulletin" navigate={navigate}/>
+    <div className="sq-list">{teams.length?teams.slice(0,3).map(renderTeam):<PageLink className="nx-empty" to="bulletin" onClick={onCreateBulletin}>還沒有招募，發起第一個組隊 <Plus/></PageLink>}</div>
    </section>
-   <section className="nx-book"><Heading Icon={IdCard} title="創作者名片簿" link="查看全部" action={()=>navigate('grid')}
+   <section className="nx-book"><Heading Icon={IdCard} title="創作者名片簿" link="查看全部" to="grid" navigate={navigate}
     other={<button className="nx-cycle" title="換一批夥伴" aria-label="換一批夥伴" onClick={()=>{setBatch(b=>b+1);shuffle()}}><Shuffle size={16}/></button>}/>
     <div className="nx-directory">{visible.map(v=>
      <div key={v.id} className="nx-compact">
@@ -73,25 +74,25 @@ export function HeroHome({profiles,partners,creators,navigate,open,onCreateBulle
    </section>
   </div>
   <div className="nx-wide nx-lobby-more">
-   <button className="nx-bounty clip-cut" onClick={()=>navigate('commission-board')}>
+   <PageLink className="nx-bounty clip-cut" to="commission-board" navigate={navigate}>
     <span><span className="nx-cap"><i/>COMMISSION BOARD</span><strong>委託懸賞</strong></span>
     <span>{requests.length?requests.map(r=><b key={r.id}>{r.title}</b>):'尋找繪師、建模師和剪輯師'}</span>
     <span>前往佈告欄 <ArrowRight size={18}/></span>
-   </button>
+   </PageLink>
    <div className="nx-lobby lower">
-    <section><Heading Icon={CalendarDays} title="即將聯動" link="聯動時間表" action={()=>navigate('collabs')}/>
-     {events.length?events.map(e=><button key={e.id} className="nx-event" onClick={()=>navigate('collabs')}>
-      <b className="nx-num">{clockText(e.startTimestamp)}</b><span>{e.title}</span><ArrowUpRight size={18}/></button>):<p className="nx-empty">目前沒有公開行程</p>}
+    <section><Heading Icon={CalendarDays} title="即將聯動" link="聯動時間表" to="collabs" navigate={navigate}/>
+     {events.length?events.map(e=><PageLink key={e.id} className="nx-event" to="collabs" navigate={navigate}>
+      <b className="nx-num">{clockText(e.startTimestamp)}</b><span>{e.title}</span><ArrowUpRight size={18}/></PageLink>):<p className="nx-empty">目前沒有公開行程</p>}
     </section>
-    <section><Heading Icon={PenLine} title="技術創作者" link="前往專區" action={()=>navigate('commissions')}/>
+    <section><Heading Icon={PenLine} title="技術創作者" link="前往專區" to="commissions" navigate={navigate}/>
      {creators.map(v=><button className="nx-artist" key={v.id} onClick={()=>open(v)}><img alt="" src={v.avatar||mark}/>{v.name}<b>{v.recommendedRole||v.creatorRoles?.[0]}</b></button>)}
     </section>
    </div>
    <div className="nx-quick">
-    <button onClick={()=>navigate('dashboard')}><IdCard/>{user?.hasCard===false?'立即建立名片':user?'名片完成度 '+progress.percent+'%':'立即建立名片'}</button>
-    <button onClick={updates}><Bell/>{beta?'站內通知':'最新消息'}{unread?' •':''}</button>
-    <button onClick={rules}><ShieldCheck/>{beta?'聯動小技巧':'聯動規範'}</button>
-    <button onClick={feedback}><MessageSquareText/>{beta?'一對一私訊':'功能回饋及問題回報'}</button>
+    <PageLink to="dashboard" navigate={navigate}><IdCard/>{user?.hasCard===false?'立即建立名片':user?'名片完成度 '+progress.percent+'%':'立即建立名片'}</PageLink>
+    <PageLink to="inbox" onClick={updates}><Bell/>{beta?'站內通知':'最新消息'}{unread?' •':''}</PageLink>
+    <PageLink to="guide" onClick={rules}><ShieldCheck/>{beta?'聯動小技巧':'聯動規範'}</PageLink>
+    <PageLink to="messages" onClick={feedback}><MessageSquareText/>{beta?'一對一私訊':'功能回饋及問題回報'}</PageLink>
    </div>
    <div className="nx-stats">{stats.map(([k,n])=><span key={k}>{k} <b className="nx-num">{n??'–'}</b></span>)}</div>
   </div>
@@ -104,14 +105,14 @@ export function LobbyHero({team,count,onlineCount,profiles=[],viewApplicants,ope
     <div className="nx-cap"><i/>SQUAD LOBBY{beta?<b>STAGING BETA</b>:<><span className="nx-live-dot"/><b>{onlineCount===null?profiles.length:onlineCount}{onlineCount>=100?'+':''}</b>{onlineCount===null?'公開名片':'人在線'}</>}</div>
     <h1>戰術小隊<span>大廳</span></h1>
     <p>找夥伴、揪團開台，展開你的下一場聯動。</p>
-    <div className="nx-actions"><button className="nx-btn red" onClick={onCreateBulletin}><Plus/>{beta?"到佈告欄揪團":"發起新組隊"}</button>
-     <button className="nx-btn wire" onClick={()=>navigate('grid')}><UserRoundSearch/>尋找夥伴</button></div>
+    <div className="nx-actions"><PageLink className="nx-btn red" to="bulletin" onClick={onCreateBulletin}><Plus/>{beta?"到佈告欄揪團":"發起新組隊"}</PageLink>
+     <PageLink className="nx-btn wire" to="grid" navigate={navigate}><UserRoundSearch/>尋找夥伴</PageLink></div>
    </div>
    {team&&<aside className="nx-squad">
-    <button onClick={()=>viewApplicants(team)} className="nx-join-label">
+    <PageLink to="bulletin" onClick={()=>viewApplicants(team)} className="nx-join-label">
      <span><Signal size={15}/>即時補位 <ChevronRight size={14}/></span>
      <strong className="nx-num">{String(count).padStart(2,'0')} <em>/ {String(seatsOf(team)).padStart(2,'0')}</em></strong>
-    </button>
+    </PageLink>
     <Slots large team={team} open={open} limit={4} apply={()=>viewApplicants(team)}/>
    </aside>}
   </div></section>);

@@ -26,8 +26,8 @@
 .nx-rlabel{flex:none;display:flex;flex-direction:column;align-items:start;gap:8px;position:relative;padding-right:clamp(18px,2vw,32px);border-right:1px solid #32394a}
 .nx-rlabel h2{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800}
 .nx-rlabel h2 svg{color:var(--mint)}
-.nx-rlabel button,.nx-rlabel small{display:flex;justify-content:center;align-items:center;gap:7px;color:var(--dim);font-size:12px;letter-spacing:.04em}
-.nx-rlabel button:hover{color:var(--mint)}
+.nx-rlabel :is(button,a),.nx-rlabel small{display:flex;justify-content:center;align-items:center;gap:7px;color:var(--dim);font-size:12px;letter-spacing:.04em}
+.nx-rlabel :is(button,a):hover{color:var(--mint)}
 .nx-rtrack{flex:1;min-width:0;display:flex;align-items:center;gap:clamp(12px,1.5vw,29px);overflow:auto;scrollbar-width:none;scroll-snap-type:x proximity;padding:13px 0;mask-image:linear-gradient(90deg,black 98%,transparent)}
 .nx-rtrack::-webkit-scrollbar{display:none}
 .nx-face{flex:none;display:grid;justify-items:center;align-items:center;gap:8px;width:76px;scroll-snap-align:start;--ring:var(--mint)}
@@ -64,8 +64,8 @@
 .nx-event svg,.nx-artist b{margin-left:auto;color:var(--dim);font-size:13px}
 .nx-artist{padding:8px 0}.nx-artist img{width:34px;height:34px;object-fit:cover}
 .nx-quick,.nx-stats{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 27px;color:var(--dim);margin:25px 0 0;font-size:13px}
-.nx-quick button{display:flex;gap:8px;align-items:center;font-size:14px;color:#c3d0e2}.nx-quick svg{width:17px;color:var(--mint)}
-.nx-quick button:hover,.nx-event:hover,.nx-artist:hover{color:var(--mint)}
+.nx-quick :is(button,a){display:flex;gap:8px;align-items:center;font-size:14px;color:#c3d0e2}.nx-quick svg{width:17px;color:var(--mint)}
+.nx-quick :is(button,a):hover,.nx-event:hover,.nx-artist:hover{color:var(--mint)}
 
 
 @media(min-width:1900px){.nx-hero{background-size:1900px auto;background-position:50% 9%}.nx-hero:before{background:linear-gradient(90deg,#0b171c calc(50% - 950px),#0b171c8f calc(50% - 250px),transparent 50%,transparent calc(50% + 650px),#0b171c calc(50% + 950px))}}
@@ -105,7 +105,7 @@
  .nx-directory{grid-template-columns:1fr}
  .nx-bounty{padding:15px 12px;margin-top:20px}.nx-bounty strong{font-size:20px}.nx-bounty>span:last-child{font-size:13px}
  .nx-event{font-size:13px;gap:12px}.nx-event svg{flex:none}
- .nx-quick{display:grid;grid-template-columns:repeat(2,1fr);gap:15px 5px}.nx-quick button{font-size:12px}.nx-stats{font-size:11px;gap:10px}
+ .nx-quick{display:grid;grid-template-columns:repeat(2,1fr);gap:15px 5px}.nx-quick :is(button,a){font-size:12px}.nx-stats{font-size:11px;gap:10px}
 }
 @media(min-width:520px) and (max-width:767px){.nx-hero{background-size:auto 86%;background-position:76% top}.nx-hero-copy .nx-actions{width:65%}.nx-squad{justify-content:start;gap:24px;max-width:370px}}
 @media(max-width:359px){.nx-stage{padding-top:123px}.nx-hero{background-position:81% 0;background-size:auto 65%}.nx-hero-copy p{font-size:12px}.nx-squad{padding:9px 8px}.nx-join-label>span svg:last-child{display:none}}

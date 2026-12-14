@@ -1,3 +1,4 @@
+import {PageLink} from '../nexus/PageLink.jsx';
 import React,{useState} from 'react';
 import {BadgeCheck, ArrowLeft, Send} from 'lucide-react';
 import {CreatorCard, PartnerHead, PageHeading, cardCode, StoryHeader, Remaining} from '../nexus/Directory.jsx';
@@ -30,8 +31,8 @@ export function Directory({filters,setFilters,creators=false}) {
   };
   return <div className="nx-wide nx-partners">
     {creators?<PageHeading en="CREATOR MARKET" title="技術創作者專區">
-      <button className="nx-btn mint" onClick={()=>go('dashboard')}>登錄接案資訊</button>
-      <button className="nx-btn wire" onClick={()=>go('commission-board')}>瀏覽委託需求</button>
+      <PageLink className="nx-btn mint" to="dashboard" navigate={go}>登錄接案資訊</PageLink>
+      <PageLink className="nx-btn wire" to="commission-board" navigate={go}>瀏覽委託需求</PageLink>
     </PageHeading>:<PartnerHead {...{game,period,query,sort,more,shuffle,match}}
       setGame={setter('game')} setPeriod={setter('period')} setQuery={setter('query')}
       setSort={v=>v==='random'?shuffle():update({sort:v})} showMore={setter('more')}
@@ -55,7 +56,7 @@ export function PublicCard({id}) {
   const v=byId.get(id) || (remote && profile(remote));
   return <section className="nx-wide">
     <PageHeading en="PUBLIC PROFILE" title={v?.name||'角色名片'}>
-      <button className="nx-btn wire" onClick={()=>history.state?.fromDirectory?history.back():go('grid')}><ArrowLeft/>返回尋找夥伴</button>
+      <PageLink className="nx-btn wire" to="grid" onClick={()=>history.state?.fromDirectory?history.back():go('grid')}><ArrowLeft/>返回尋找夥伴</PageLink>
     </PageHeading>
     {v?<div className="nb-split">
       <CreatorCard v={v} schedule={schedule(v)} preview/>
@@ -64,9 +65,9 @@ export function PublicCard({id}) {
         <p>{v.bio||'尚未填寫自我介紹'}</p>
         {v.specialty&&<p>接案項目 · {v.specialty}</p>}
         {v.statusMessage&&<p>{v.statusMessage}</p>}
-        {v.id===uid?<button className="nx-btn mint" onClick={()=>go('dashboard')}>編輯我的名片</button>:
-          <div className="nx-actions"><button className="nx-btn wire" onClick={()=>chat(v)}>私訊聊聊</button>
-            <button className="nx-btn mint" onClick={()=>invite(v)}>邀約聯動</button></div>}
+        {v.id===uid?<PageLink className="nx-btn mint" to="dashboard" navigate={go}>編輯我的名片</PageLink>:
+          <div className="nx-actions"><PageLink className="nx-btn wire" to={'messages/'+v.id} onClick={()=>chat(v)}>私訊聊聊</PageLink>
+            <PageLink className="nx-btn mint" to={'messages/'+v.id+'/invite'} onClick={()=>invite(v)}>邀約聯動</PageLink></div>}
       </article>
     </div>:<p role="status">{remote===null?'找不到這張名片。':'讀取名片中…'}</p>}
   </section>;
@@ -92,7 +93,7 @@ export function Dashboard() {
   const preview=profile({...data,id:uid},dirty?null:review);
   return <section className="nx-wide">
     <PageHeading en="MY PROFILE" title="管理角色名片">
-      <button className="nx-btn wire" onClick={()=>go('bulletin')}>管理揪團</button>
+      <PageLink className="nx-btn wire" to="bulletin" navigate={go}>管理揪團</PageLink>
     </PageHeading>
     <div className="nb-split">
       <div className="nb-box">

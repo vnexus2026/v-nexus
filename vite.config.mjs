@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } fr
 import { dirname, join, resolve } from "node:path";
 import { defineConfig, loadEnv } from "vite";
 import { stageTarget } from "./integration/target.mjs";
+import { nativePages } from "./native-beta/pages.mjs";
 
 const staticFiles = [
   "firebase-messaging-sw.js",
@@ -84,16 +85,17 @@ export default defineConfig(({ mode }) => {
     frames:"https://"+nativeStage.config.authDomain+" https://accounts.google.com",
   } : nativeBeta ? {connect:"http://127.0.0.1:9099 http://127.0.0.1:8080 http://localhost:9099 http://localhost:8080",frames:"'none'"} : null;
   return {
-    appType: 'spa',
+    appType: nativeBeta ? 'mpa' : 'spa',
     define: isolated ? { 'import.meta.env.MODE': JSON.stringify('sandbox'), __VN_FULL_BETA__:JSON.stringify(fullBeta), __VN_NATIVE_BETA__:JSON.stringify(nativeBeta) } : {},
     envPrefix: 'VNEXUS_NOT_EXPOSED_',
-    base: './',
+    base: nativeBeta ? '/' : './',
     publicDir: nativeBeta ? false : isolated ? 'sandbox/public' : false,
     build: {
       outDir: nativeBeta ? 'dist-native-beta' : fullBeta ? 'dist-full-beta' : mode === 'sandbox' ? 'dist-demo' : 'dist',
       emptyOutDir: true,
       sourcemap: false,
     },
-    plugins: [isolated ? isolatedPreview(staticDirs,{fullBeta,nativePolicy}) : copyStaticPublishFiles()],
+    plugins: [isolated ? isolatedPreview(staticDirs,{fullBeta,nativePolicy}) : copyStaticPublishFiles(),
+      nativeBeta && nativePages()],
   };
 });

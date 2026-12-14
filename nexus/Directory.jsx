@@ -3,6 +3,7 @@ import {Search, SlidersHorizontal, Check, Clock3, X, ArrowRight, Plus, Heart, Me
 import {activity,Radar} from './Home.jsx';
 import {sceneFor,clockText} from './Squad.jsx';
 import {useFavorites} from './favorites.js';
+import {PageLink} from './PageLink.jsx';
 import mark from './mark.svg';
 import './directory.css';
 
@@ -60,7 +61,7 @@ export function CreatorCard({v,open,invite,schedule,self=false,preview=false,onl
     {v.compatibilityScore!=null && !self && <small title={reason}>契合度 {v.compatibilityScore}% {reason}</small>}
     {!preview&&<div className="nx-actions">
      <button onClick={()=>open(v)} className="nx-btn wire"><IdCard/>{self?'查看名片':'交換名片'}</button>
-     {!self&&<button className="nx-btn mint" onClick={()=>invite(v)}><Send/>邀約聯動</button>}
+     {!self&&<PageLink className="nx-btn mint" to={'messages/'+v.id+'/invite'} onClick={()=>invite(v)}><Send/>邀約聯動</PageLink>}
     </div>}
    </div>
  </article>
@@ -82,7 +83,7 @@ export function PartnerHead({game,setGame,period,setPeriod,query,setQuery,sort,s
  <div className="nx-gameline">{tabs(categories||games,game,setGame)}{tabs(periods,period,setPeriod)}</div>
  {more&&<aside className="nx-advanced">{children}</aside>}
  <div className="nx-resultline"><p><b>{amount}</b> 張名片</p><button onClick={clear}>清除篩選</button>
- <button onClick={tips}><Lightbulb/>邀約小技巧</button>{blocked&&<button onClick={blocked}><ShieldAlert/>黑名單</button>}</div>
+ <PageLink to="guide" onClick={tips}><Lightbulb/>邀約小技巧</PageLink>{blocked&&<button onClick={blocked}><ShieldAlert/>黑名單</button>}</div>
  </>
 }
 
@@ -108,11 +109,11 @@ export function CardDrawer({v,close,open,invite,chat,history,schedule,user,onlin
    {status!=='ready'&&<div className={'nx-quote '+status}>{v.statusMessage}</div>}
    <Tags v={v}/><p className="nx-desc">{v.description}</p>
    <div className="nx-time"><Clock3 size={16}/>{schedule}</div>
-   {!self&&<div className="nx-actions"><button className="nx-btn wire" onClick={choose(chat)}><MessageCircle/>私訊聊聊</button>
-    <button className="nx-btn mint" onClick={choose(invite)}><Send/>邀約聯動</button></div>}
+   {!self&&<div className="nx-actions"><PageLink to={'messages/'+v.id} className="nx-btn wire" onClick={choose(chat)}><MessageCircle/>私訊聊聊</PageLink>
+    <PageLink to={'messages/'+v.id+'/invite'} className="nx-btn mint" onClick={choose(invite)}><Send/>邀約聯動</PageLink></div>}
    <h3><CalendarDays size={18}/>近期開團紀錄</h3>
    {history.length?history.map(t=><div className="nx-record" key={t.id}><small className="nx-num">{clockText(t.collabTime||t.startTimestamp)}</small><p>{t.content||t.title}</p></div>):<p>目前沒有公開的招募或聯動行程。</p>}
-   <button className="nx-link" onClick={()=>open(v)}>前往完整公開名片 <ArrowRight size={16}/></button>
+   <PageLink to={'profile/'+v.id} className="nx-link" onClick={()=>open(v)}>前往完整公開名片 <ArrowRight size={16}/></PageLink>
   </div>
  </section>
  </dialog>
@@ -182,7 +183,7 @@ export function Bounty({r,author,applicants,styles,open,actions,deadline}){
 }
 export function CommissionHead({board,go,add}){
  return <PageHeading en={board?'COMMISSION BOARD':'CREATOR MARKET'} title={board?'委託佈告欄':'技術創作者專區'}>
-  <button className="nx-btn wire" onClick={go}>{board?'瀏覽技術專區':'瀏覽委託需求'}<ChevronDown/></button>
+  <PageLink to={board?'commissions':'commission-board'} className="nx-btn wire" onClick={go}>{board?'瀏覽技術專區':'瀏覽委託需求'}<ChevronDown/></PageLink>
   <button className="nx-btn red" onClick={add}><Plus/>{board?'發布委託需求':'登錄接案資訊'}</button>
  </PageHeading>
 }

@@ -4,6 +4,7 @@ import arena from './art/fps.webp';
 import blocks from './art/party.webp';
 import concert from './art/music.webp';
 import night from './art/lobby.webp';
+import {PageLink} from './PageLink.jsx';
 import mark from './mark.svg';
 
 export const scenes = {
@@ -95,7 +96,7 @@ export function BoardHead({list,filter,update,create,events,ranking,ranked=false
       <h1>揪團佈告欄</h1>
       <p>送出報名意願後，收到團主的正式邀約再確認聯動。</p>
       <div className="nx-actions"><button className="nx-btn red" onClick={create}><Plus/>發起新組隊</button>
-       <button className="nx-btn wire" onClick={events}><CalendarDays/>聯動時間表</button></div>
+       <PageLink to="collabs" className="nx-btn wire" onClick={events}><CalendarDays/>聯動時間表</PageLink></div>
     </div>
   </div>
   <div className="nx-wide sq-filters">

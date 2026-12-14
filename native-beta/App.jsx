@@ -1,9 +1,11 @@
-import React,{useState, useEffect, useCallback} from 'react';
+import React,{useState, useEffect, useLayoutEffect, useCallback} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Bell, MessageCircle} from 'lucide-react';
 import {HeroHome,activity} from '../nexus/Home.jsx';
 import {Guide,CardDrawer} from '../nexus/Directory.jsx';
 import {Header} from '../nexus/Header.jsx';
+import {PageLink} from '../nexus/PageLink.jsx';
+import {hrefFor, pageTitle, resolveLocation} from './routes.mjs';
 import {setLocalOwner} from '../nexus/favorites.js';
 import '../nexus/theme.css';
 import {Session, useLive, ms, profile, schedule, currentReview} from './shared.jsx';
@@ -12,24 +14,30 @@ import {Board,board,market,Listing,squad,PostEditor,Calendar} from './Boards.jsx
 import {Inbox,Messages,useNotices} from './Inbox.jsx';
 import './native.css';
 
-const aliases={partners:'grid',stories:'status_wall',wall:'status_wall',collab:board,teams:board,market:'commissions'};
-const readRoute=()=>{
-  const [key,id,mode]=location.hash.slice(1).split('/');
-  return {view:aliases[key]||key||'home',id:/^[a-zA-Z0-9_-]{1,128}$/.test(id||'')?id:null,
-    invite:mode==='invite',peek:history.state?.card};
-};
+const readRoute=()=>({...resolveLocation(location),peek:history.state?.card});
 function useNavigation() {
   const [route,set]=useState(readRoute);
   const [editor,edit]=useState(null);
+  useLayoutEffect(()=>{
+    if (route.path && (route.legacy || route.path!==location.pathname)) {
+      history.replaceState(history.state,'',route.path+location.search+(route.legacy?'':location.hash));
+    }
+    document.title=pageTitle(route.view);
+    for (const tag of document.querySelectorAll('meta[property="og:title"],meta[name="twitter:title"]')) {
+      tag.content=document.title;
+    }
+  },[route]);
   useEffect(()=>{
     const sync=()=>{set(readRoute());edit(null);};
     window.addEventListener('popstate',sync);
     window.addEventListener('hashchange',sync);
     return ()=>{window.removeEventListener('popstate',sync);window.removeEventListener('hashchange',sync);};
   },[]);
-  function go(path) {
-    const state={fromDirectory:route.view==='grid'&&path.startsWith('profile/')};
-    history[history.state?.card?'replaceState':'pushState'](state,'','#'+path);
+  function go(key) {
+    const url=hrefFor(key,location.search);
+    const state={fromDirectory:route.view==='grid'&&key.startsWith('profile/')};
+    if (history.state?.card) history.replaceState(state,'',url);
+    else if (url!==location.pathname+location.search+location.hash) history.pushState(state,'',url);
     set(readRoute());
     edit(null);
     window.scrollTo(0,0);
@@ -120,6 +128,10 @@ function Site({auth,account,clearSession}) {
     {auth&&<button className="nx-btn mint" onClick={()=>login(Boolean(uid))}>{uid?'切換帳號':'登入測試站'}</button>}
   </section>;
   function content() {
+    if (view==='not-found') return <section className="nx-wide nb-guard nb-stack">
+      <h1>找不到這個頁面</h1>
+      <PageLink className="nx-btn wire" to="home" navigate={go}>回到大廳</PageLink>
+    </section>;
     if (view==='grid') return <Directory {...{filters,setFilters}}/>;
     if (view==='guide'||view==='articles') return <div className="nx-wide"><Guide/></div>;
     if (view==='home') {
@@ -139,7 +151,7 @@ function Site({auth,account,clearSession}) {
     if (!api) return guard;
     switch(view) {
       case 'dashboard':return <Dashboard/>;
-      case 'profile':return id?<PublicCard id={id}/>:<Dashboard/>;
+      case 'profile':return <PublicCard key={id} id={id}/>;
       case 'status_wall':return <Stories/>;
       case 'commissions':return <Directory creators filters={initialFilters}/>;
       case board:return <Board key={board} group={board} list={posts} mine={myPosts}/>;
@@ -148,7 +160,6 @@ function Site({auth,account,clearSession}) {
       case 'inbox':return <Inbox notices={notices}/>;
       case 'messages':return <Messages peer={id} invite={inviting} threads={threads}/>;
       case 'admin':return admin?<Reviews pending={pending}/>:null;
-      default:return <div className="nx-wide nb-guard"><button className="nx-btn wire" onClick={()=>go('home')}>回到大廳</button></div>;
     }
   }
   return <Session.Provider value={{api,uid,own,user,byId,profiles,review,stories,story,open,invite,chat,go,
@@ -157,7 +168,7 @@ function Site({auth,account,clearSession}) {
       <Header {...{user,view,profiles,invite,tips,unread}} isAdmin={admin} isVerifiedUser={byId.get(uid)?.isVerified}
         adminCount={pending.length} openCard={open} navigate={go} chat={()=>go('messages')} clearBell={()=>{}}
         login={()=>login()} other={()=>login(true)} logout={clearSession} showToast={toast}
-        notifications={<div><button aria-label="通知" onClick={()=>go('inbox')}><Bell size={20}/>{unread>0&&<b>{unread}</b>}</button></div>}/>
+        notifications={<div><PageLink aria-label="通知" to="inbox" navigate={go}><Bell size={20}/>{unread>0&&<b>{unread}</b>}</PageLink></div>}/>
       {note&&<p className="nb-toast" role="status">{note}</p>}
       {(problem||account.error)&&<p className="nx-wide nb-warning" role="alert">{problem||account.error}</p>}
       <main className={'vnexus-route-main flex-1 vnexus-view-'+view} data-vnexus-view={view}>{content()}</main>
@@ -165,7 +176,7 @@ function Site({auth,account,clearSession}) {
         navigateOnAction open={v=>go('profile/'+v.id)} chat={chat} invite={invite}
         history={teams.filter(t=>t.authorUid===active.id)}/>}
       {editor && (editor.group==='story'?<StoryEditor close={()=>edit(null)}/>:<PostEditor {...editor} close={()=>edit(null)}/>)}
-      {api&&view!=='messages'&&<button className="nb-float" aria-label="開啟私訊" onClick={()=>go('messages')}><MessageCircle/></button>}
+      {api&&view!=='messages'&&<PageLink className="nb-float" aria-label="開啟私訊" to="messages" navigate={go}><MessageCircle/></PageLink>}
       <footer>V-NEXUS · STAGING BETA　僅供受邀帳號測試，請使用虛構資料。</footer>
     </div>
   </Session.Provider>;
@@ -188,7 +199,7 @@ function App() {
     return ()=>{stopped=true;service?.unsubscribe();};
   },[]);
   const clearSession=useCallback(async()=>{
-    history.replaceState(null,'','#grid');
+    history.replaceState(null,'',hrefFor('grid',location.search));
     setAccount({loading:true});
     try {await auth.logout();}
     catch {location.reload();}

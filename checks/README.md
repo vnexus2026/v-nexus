@@ -28,4 +28,4 @@ parity.py 以語法樹比對舊版的處理函式、頁面、欄位和服務呼�
 
 上方舊版示範使用 `npm run build:demo`，輸出至 `dist-demo`。`npm run build:beta` 仍為示範模式。這個分支拒絕 Vercel Production 建置。
 
-原生版改用 `bash scripts/build-native-beta.sh emulator` 或獨立測試站的 `staging` 模式，輸出至 `dist-native-beta`。請參考[測試環境及帳號說明](../native-beta/README.md)。`native-layout.py` 比對原版面及返回行為，`native-flows.py` 驗證多帳號讀寫與角色隔離。兩者均不使用正式資料。
+原生版改用 `bash scripts/build-native-beta.sh emulator` 或獨立測試站的 `staging` 模式，輸出至 `dist-native-beta`。本機使用 `npm run preview:native` 套用名片和對話網址的重寫規則。請參考[頁面網址、測試環境及帳號說明](../native-beta/README.md)。`native-layout.py` 比對版面、舊網址、另開分頁及返回行為，`native-flows.py` 透過導覽連結驗證多帳號讀寫與角色隔離。兩者均不使用正式資料。

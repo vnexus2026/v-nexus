@@ -7,6 +7,7 @@
     "dev": "vite --mode sandbox --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --mode sandbox --host 0.0.0.0",
+    "preview:native": "vite preview --mode native-emulator --host 127.0.0.1 --port 3415 --strictPort",
     "build:beta": "vite build --mode sandbox --outDir dist",
     "build:demo": "vite build --mode sandbox"
   },

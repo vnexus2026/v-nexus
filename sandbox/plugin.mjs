@@ -60,11 +60,8 @@ ${safe}`;
                     .replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`);
                 this.emitFile({type:'asset',fileName,source});
             }
-            const routes = {partners:'grid', stories:'status_wall', collab:'bulletin', commissions:'commission-board', profile:'dashboard'};
-            if (nativePolicy) {
-                Object.assign(routes,{admin:'admin',bulletin:'bulletin','status-wall':'status_wall',vtubers:'grid',creators:'commissions',collabs:'collabs',articles:'articles'});
-                this.emitFile({type:'asset',fileName:'robots.txt',source:'User-agent: *\nDisallow: /\n'});
-            }
+            const routes = nativePolicy ? {} :
+                {partners:'grid', stories:'status_wall', collab:'bulletin', commissions:'commission-board', profile:'dashboard'};
             for (const [slug,hash] of Object.entries(routes)) {
                 this.emitFile({type:'asset',fileName:slug+'/index.html',source:`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>V-NEXUS</title><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=../#${hash}"></head><body><a href="../#${hash}">前往 V-NEXUS</a></body></html>`});
             }

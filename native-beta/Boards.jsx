@@ -1,3 +1,4 @@
+import {PageLink} from '../nexus/PageLink.jsx';
 import React,{useState} from 'react';
 import {BoardHead, SquadRow, sceneFor, scenes} from '../nexus/Squad.jsx';
 import {Bounty, CommissionHead, PageHeading} from '../nexus/Directory.jsx';
@@ -71,7 +72,7 @@ export function Listing({group,item,home=false}) {
     {!home&&<button className="nx-btn wire" disabled={busy} onClick={archive}>下架</button>}</>:<>
     <button disabled={busy||(!joined&&full)} className="nx-btn mint" onClick={respond}>
       {joined?(offer?'撤回提案':'取消報名'):full?'已額滿':offer?'我要提案':'報名揪團'}</button>
-    {!home&&<button className="nx-btn wire" onClick={()=>chat(person(item.authorUid))}>私訊作者</button>}
+    {!home&&<PageLink className="nx-btn wire" to={'messages/'+item.authorUid} onClick={()=>chat(person(item.authorUid))}>私訊作者</PageLink>}
   </>;
   return <div className="nb-listing">
     {offer?<Bounty r={{...item,description:item.body,requestType:item.kind,budgetRange:item.budget}}
@@ -81,7 +82,7 @@ export function Listing({group,item,home=false}) {
         author={owner} applied={joined} expanded={expanded} toggle={()=>toggle(!expanded)}/>}
     {roster&&<div className="nb-box"><h3>{offer?'提案名單':'報名名單'}</h3>
       {applicants.map(id=><div className="nx-actions" key={id}><button onClick={()=>inspect(person(id))}>{person(id).name}</button>
-        {id!==uid&&<button className="nx-link" onClick={()=>chat(person(id))}>私訊</button>}</div>)}
+        {id!==uid&&<PageLink className="nx-link" to={'messages/'+id} onClick={()=>chat(person(id))}>私訊</PageLink>}</div>)}
       {!applicants.length&&<p>尚未有人登記。</p>}
       <button className="nx-link" onClick={()=>show(false)}>收合名單</button></div>}
   </div>;

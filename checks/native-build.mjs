@@ -1,6 +1,7 @@
 // Build the protected staging variant in memory with synthetic settings only.
 import assert from 'node:assert/strict';
 import {build} from 'vite';
+import {paths,pageTitle} from '../native-beta/routes.mjs';
 
 const configFile='native-beta/vite.config.mjs';
 const compile=async (mode,configFile)=> {
@@ -26,6 +27,19 @@ Object.assign(env,{
 const ui=await compile('native-staging');
 const adapter=await compile('native-staging',configFile);
 const index=ui.find(f=>f.fileName==='index.html').source;
+const entries=new Map([...paths].map(([path,view])=>[path.slice(1)+'index.html',view]));
+entries.set('profile/card.html','profile');
+entries.set('404.html','not-found');
+for (const [fileName,view] of entries) {
+  const html=ui.find(f=>f.fileName===fileName)?.source;
+  assert.ok(html?.includes('<title>'+pageTitle(view)+'</title>'),fileName);
+  assert.match(html,/name="robots" content="noindex,nofollow"/);
+  assert.match(html,/http-equiv="Content-Security-Policy"/);
+  assert.match(html,/src="\/assets\/[^"]+\.js"/);
+  assert.match(html,/href="\/assets\/[^"]+\.css"/);
+  assert.doesNotMatch(html,/http-equiv="refresh"|(?:src|href)="(?:\.|#)|vnexus2026\.com/i);
+}
+console.log('PASS: '+entries.size+' native HTML entries including aliases and 404, absolute assets and no hash redirects.');
 assert.match(index,/frame-src https:\/\/vnexus-staging-example\.firebaseapp\.com/);
 assert.doesNotMatch(index,/127\.0\.0\.1|localhost/);
 assert.match(adapter.find(f=>f.fileName==='adapter.js').code,/https:\/\/vnexus-staging-example\.vercel\.app/);

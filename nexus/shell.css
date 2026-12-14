@@ -48,22 +48,22 @@ html body,body #root,.vnexus-app-shell{background:var(--ink)!important;color:var
 .nx-tabs button[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
 .nx-empty{display:flex;align-items:center;justify-content:center;gap:6px;min-height:130px;min-width:100%;background:var(--panel);color:var(--dim);font-size:15px}
 .ns-top{position:sticky;z-index:47;top:0;background:var(--ink);color:var(--fg);border-bottom:1px solid var(--edge);font-size:14px;font-weight:600;height:var(--ns-height)}
-.ns-wrap,.ns-desktop,.ns-buttons,.ns-top button,.ns-name,.ns-head,.ns-head button,.ns-results>div,.ns-results button,.ns-sheet label,.ns-heart{display:flex;align-items:center}
-.ns-top button,.ns-sheet button,.ns-heart{border:0;cursor:pointer;justify-content:center;gap:7px;transition:background-color .16s,color .16s;border-radius:0;line-height:1.45}
+.ns-wrap,.ns-desktop,.ns-buttons,.ns-top :is(button,a),.ns-name,.ns-head,.ns-head button,.ns-results>div,.ns-results button,.ns-sheet label,.ns-heart{display:flex;align-items:center}
+.ns-top :is(button,a),.ns-sheet button,.ns-heart{border:0;cursor:pointer;justify-content:center;gap:7px;transition:background-color .16s,color .16s;border-radius:0;line-height:1.45}
 .ns-top .lucide,.ns-sheet .lucide,.ns-heart .lucide{flex:none;stroke-width:1.9}
 .ns-wrap{height:100%;gap:clamp(24px,3.1vw,55px);width:var(--wide);margin:0 auto;position:relative}
-#root button.ns-brand{font:700 28px/1 var(--head)!important;letter-spacing:.012em;gap:8px;white-space:nowrap;color:white}
+#root :is(button,a).ns-brand{font:700 28px/1 var(--head)!important;letter-spacing:.012em;gap:8px;white-space:nowrap;color:white}
 .ns-brand img{width:37px;height:34px}
 .ns-desktop{flex:1;gap:clamp(15px,1.96vw,36px);height:100%}
-.ns-desktop button{color:var(--dim);font-size:14px;white-space:nowrap;height:100%;position:relative}
-.ns-desktop button:hover,.ns-top .ns-front:hover,.ns-ico:hover,.ns-top .ns-login:hover{color:white}
-.ns-desktop button[aria-current]{color:var(--pink)}
-.ns-desktop button[aria-current]:after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--pink)}
+.ns-desktop :is(button,a){color:var(--dim);font-size:14px;white-space:nowrap;height:100%;position:relative}
+.ns-desktop :is(button,a):hover,.ns-top .ns-front:hover,.ns-ico:hover,.ns-top .ns-login:hover{color:white}
+.ns-desktop :is(button,a)[aria-current]{color:var(--pink)}
+.ns-desktop :is(button,a)[aria-current]:after{content:"";position:absolute;inset:auto 0 -1px;height:2px;background:var(--pink)}
 .ns-desktop svg,.ns-top .ns-hamb{display:none}
 .ns-buttons{gap:14px;margin-left:auto}
 .ns-top .ns-mode{font-size:12px;color:#a1acbc;gap:4px;white-space:nowrap}
 .ns-top .ns-mode:hover{color:var(--mint)}
-.ns-top .ns-ico,.ns-top .ns-bell>div>button{width:29px;height:36px;color:#c7cfdc;padding:0}
+.ns-top .ns-ico,.ns-top .ns-bell>div>:is(button,a){width:29px;height:36px;color:#c7cfdc;padding:0}
 .ns-bell .relative>button>span{top:0;right:0}
 .ns-bell .relative>div{max-height:calc(100dvh - 100px);overflow:auto;box-shadow:0 20px 50px #0006}
 .ns-top .ns-login{color:#d8dee7;gap:4px;font-size:14px;white-space:nowrap}
@@ -77,11 +77,11 @@ html body,body #root,.vnexus-app-shell{background:var(--ink)!important;color:var
 .ns-menu{position:absolute;right:0;top:calc(100% + 8px);padding:8px;width:240px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 92px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .ns-menu-roles{width:275px}
 .ns-menu-more{right:0}
-.ns-menu button{justify-content:flex-start;text-align:left;gap:12px;width:100%;min-height:42px;padding:9px 13px}
-.ns-menu button svg,.ns-name small{color:var(--mint)}
-.ns-menu button:hover,.ns-results button:hover,.ns-menu button.ns-chosen{background:var(--raised)}
-.ns-menu button.ns-chosen:after{content:'✓';margin-left:auto;color:var(--mint)}
-.ns-menu button b{margin-left:auto;padding:2px 6px;font-size:11px;border-radius:3px;background:#ad86ff23;color:var(--mint)}
+.ns-menu :is(button,a){justify-content:flex-start;text-align:left;gap:12px;width:100%;min-height:42px;padding:9px 13px}
+.ns-menu :is(button,a) svg,.ns-name small{color:var(--mint)}
+.ns-menu :is(button,a):hover,.ns-results button:hover,.ns-menu :is(button,a).ns-chosen{background:var(--raised)}
+.ns-menu :is(button,a).ns-chosen:after{content:'✓';margin-left:auto;color:var(--mint)}
+.ns-menu :is(button,a) b{margin-left:auto;padding:2px 6px;font-size:11px;border-radius:3px;background:#ad86ff23;color:var(--mint)}
 .ns-menu hr{border-color:#323349;margin:6px}
 .ns-name,.ns-head{justify-content:space-between}
 .ns-name{padding:10px 13px 11px;font-weight:720;color:white}
@@ -122,19 +122,19 @@ body:has(dialog[open]){overflow:hidden}
 #root .ns-staff .ns-front{position:static;margin-left:auto}
 #root .ns-staff .ns-mode{margin-right:0}
 #root .ns-staff .ns-buttons{margin:0;gap:18px}
-@media(max-width:1240px){:root{--wide:93%}.ns-wrap{gap:24px}.ns-buttons{gap:10px}.ns-desktop{gap:18px}.ns-desktop button{font-size:13px}.ns-account>.lucide{display:none}}
+@media(max-width:1240px){:root{--wide:93%}.ns-wrap{gap:24px}.ns-buttons{gap:10px}.ns-desktop{gap:18px}.ns-desktop :is(button,a){font-size:13px}.ns-account>.lucide{display:none}}
 @media(max-width:1110px){.ns-wrap{gap:18px}.ns-desktop{gap:15px}#root .ns-top .ns-create{display:none}.ns-buttons{gap:14px}}
 @media(max-width:972px){.ns-desktop{display:none}.ns-top .ns-hamb{display:flex;order:4;padding-left:4px}.ns-top .ns-hamb svg{width:24px}.ns-buttons{gap:18px}#root .ns-top .ns-create{display:flex}}
 @media(max-width:767px){:root{--wide:calc(100% - 36px);--ns-height:58px}
- #root button.ns-brand{font-size:24px!important;gap:6px}.ns-brand img{width:31px;height:29px}
+ #root :is(button,a).ns-brand{font-size:24px!important;gap:6px}.ns-brand img{width:31px;height:29px}
  .ns-title,.ns-admin-name,.ns-login span,#root .ns-top .ns-create{display:none}
- .ns-top .ns-ico,.ns-top .ns-bell>div>button{width:24px}.ns-top .ns-ico svg{width:18px}
+ .ns-top .ns-ico,.ns-top .ns-bell>div>:is(button,a){width:24px}.ns-top .ns-ico svg{width:18px}
  .ns-staff .ns-wrap{padding:0 15px;gap:12px}.ns-staff .ns-menu{right:10px}
- .ns-top .ns-bell>div>button{font-size:17px}.ns-top .ns-avatar{width:29px;height:29px}
+ .ns-top .ns-bell>div>:is(button,a){font-size:17px}.ns-top .ns-avatar{width:29px;height:29px}
  .ns-buttons,#root .ns-staff .ns-buttons{gap:11px}.ns-wrap{gap:8px}
  .ns-menu{width:min(320px,95vw);max-height:calc(100dvh - 90px)}
  .ns-menu-more{width:100%;overflow-y:auto}.ns-short{display:grid;grid-template-columns:1fr 1fr;background:var(--raised)}
- .ns-short hr{display:none}.ns-menu button{padding:8px 10px;gap:8px}
+ .ns-short hr{display:none}.ns-menu :is(button,a){padding:8px 10px;gap:8px}
  #root .ns-chat{bottom:18px!important;right:14px}#root .ns-chat>button{width:41px;height:41px}
  .nx-pagehead{margin:23px 0 20px;flex-wrap:wrap;gap:15px}
  .nx-pagehead h1,.sq-banner h1{font-size:30px;margin-top:5px}
@@ -144,4 +144,4 @@ body:has(dialog[open]){overflow:hidden}
  .nx-foot{gap:12px}.nx-foot button:first-child{width:100%}
 }
 @media(max-width:450px){#root .ns-staff .ns-account,.ns-top .ns-front svg{display:none}.ns-top .ns-front{font-size:12px}}
-@media(max-width:379px){:root{--wide:calc(100% - 26px)}.ns-buttons,#root .ns-staff .ns-buttons{gap:8px}#root button.ns-brand{font-size:21px!important}.ns-brand img{width:27px}.ns-top .ns-mode{font-size:11px}.ns-top .ns-mode svg{display:none}}
+@media(max-width:379px){:root{--wide:calc(100% - 26px)}.ns-buttons,#root .ns-staff .ns-buttons{gap:8px}#root :is(button,a).ns-brand{font-size:21px!important}.ns-brand img{width:27px}.ns-top .ns-mode{font-size:11px}.ns-top .ns-mode svg{display:none}}

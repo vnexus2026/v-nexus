@@ -26,7 +26,7 @@ jobs:
       - name: Build mock UI and verify environment guard
         run: |
           npm run build:demo
-          node --test integration/target.test.mjs
+          node --test integration/target.test.mjs native-beta/routes.test.mjs
           node checks/native-build.mjs
       - name: Install Chromium for local browser tests
         run: |

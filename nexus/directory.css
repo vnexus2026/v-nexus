@@ -1,4 +1,4 @@
-.nx-searchline,.nx-searchline label,.nx-gameline,.nx-resultline,.nx-resultline button,.nx-idline,.nx-idline span,.nx-time,.nx-onair{display:flex;align-items:center;gap:12px}
+.nx-searchline,.nx-searchline label,.nx-gameline,.nx-resultline,.nx-resultline :is(button,a),.nx-idline,.nx-idline span,.nx-time,.nx-onair{display:flex;align-items:center;gap:12px}
 .nx-searchline label{background:var(--panel);flex:1;min-width:0;min-height:46px;padding:0 17px;border-bottom:1px solid #3c4656;color:var(--dim)}
 .nx-searchline label:focus-within{border-color:var(--mint)}
 #root .nx-searchline input{background:none;min-width:0;width:100%;outline:none!important;color:var(--fg);font-size:15px}
@@ -10,7 +10,7 @@
 .nx-advanced>div:last-child{grid-column:span 4}
 #root .nx-advanced p{color:#c2ccdb}
 .nx-resultline{margin:18px auto;color:var(--dim);font-size:13px;gap:21px}
-.nx-resultline button{gap:6px}.nx-resultline button:hover,.nx-resultline b{color:var(--mint)}
+.nx-resultline :is(button,a){gap:6px}.nx-resultline :is(button,a):hover,.nx-resultline b{color:var(--mint)}
 .nx-resultline button:first-of-type{margin-right:auto}
 .nx-resultline svg{width:15px}
 .nx-wall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
@@ -173,7 +173,7 @@
  .nx-fields h2{font-size:18px}.nx-fields p,.nx-time{font-size:12px}.nx-fields>small{font-size:11px}
  .nx-idline{font-size:11px}
  .nx-gameline{margin-top:5px}.nx-gameline .nx-tabs{gap:20px}
- .nx-resultline{margin:15px 0;gap:12px;font-size:12px}.nx-resultline button{gap:3px}
+ .nx-resultline{margin:15px 0;gap:12px;font-size:12px}.nx-resultline :is(button,a){gap:3px}
  .nx-searchline{display:grid;grid-template-columns:1fr 1fr;gap:8px}
  .nx-searchline label{grid-column:1/-1}.nx-searchline select{font-size:13px;min-height:40px}
  #root .nx-searchline input{font-size:16px}#root .nx-searchline .nx-btn{min-height:40px}
@@ -198,5 +198,5 @@
  #root .nx-dbody .nx-btn{font-size:13px;padding-inline:11px}
  #root .nx-market .vnexus-commission-controls{padding:10px!important}
 }
-@media(max-width:470px){#root .nx-fields .nx-btn svg{display:none}.nx-advanced{display:flex;flex-direction:column}.nx-fields .nx-tags span:nth-child(n+4){display:none}.nx-creator:not(.preview){grid-template-columns:31% minmax(0,1fr)}.nx-portrait .nx-num{font-size:10px}.nx-resultline button svg{display:none}.nx-resultline{font-size:11px}.nx-offer-filters select{width:100%}.nx-offer-filters .nx-tabs{width:100%}.nx-market .nx-pagehead .nx-actions{width:100%}#root .nx-market .nx-pagehead button{padding-inline:8px;flex:1}.nx-dface b{font-size:12px}}
+@media(max-width:470px){#root .nx-fields .nx-btn svg{display:none}.nx-advanced{display:flex;flex-direction:column}.nx-fields .nx-tags span:nth-child(n+4){display:none}.nx-creator:not(.preview){grid-template-columns:31% minmax(0,1fr)}.nx-portrait .nx-num{font-size:10px}.nx-resultline :is(button,a) svg{display:none}.nx-resultline{font-size:11px}.nx-offer-filters select{width:100%}.nx-offer-filters .nx-tabs{width:100%}.nx-market .nx-pagehead .nx-actions{width:100%}#root .nx-market .nx-pagehead button{padding-inline:8px;flex:1}.nx-dface b{font-size:12px}}
 @media(max-width:359px){.nx-resultline{gap:7px}.nx-pagehead .nx-btn{padding-inline:10px!important}.nx-guide .nx-head{flex-wrap:wrap}.nx-dbody{padding-inline:13px}}

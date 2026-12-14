@@ -3,7 +3,7 @@ set -euo pipefail
 node integration/emulator-check.mjs
 python -m http.server 3414 --bind 127.0.0.1 --directory dist-demo &
 base=$!
-python -m http.server 3415 --bind 127.0.0.1 --directory dist-native-beta &
+./node_modules/.bin/vite preview --mode native-emulator --host 127.0.0.1 --port 3415 --strictPort &
 candidate=$!
 trap 'kill "$base" "$candidate" 2>/dev/null || true' EXIT
 for attempt in {1..20}; do
