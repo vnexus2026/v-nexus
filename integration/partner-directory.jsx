@@ -7,6 +7,7 @@ function PartnerDirectory({ rows, uid }) {
   const [selected, setSelected] = useState(null);
   const dialog = useRef(null);
   const trigger = useRef(null);
+  const wasOpen = useRef(false);
   const entry = useRef(null);
   const [session] = useState(() => crypto.randomUUID());
   const historyCards = useRef(new Map());
@@ -27,12 +28,18 @@ function PartnerDirectory({ rows, uid }) {
   }, [session]);
   useEffect(() => {
     const el = dialog.current;
-    if (!el || !card) return;
+    if (!el || !card) {
+      if (!wasOpen.current) return;
+      wasOpen.current = false;
+      const restore = requestAnimationFrame(() => {
+        const button = trigger.current;
+        if (button?.isConnected && button.getClientRects().length) button.focus({preventScroll:true});
+      });
+      return () => cancelAnimationFrame(restore);
+    }
+    wasOpen.current = true;
     el.showModal();
-    return () => {
-      el.close();
-      if (trigger.current?.isConnected) trigger.current.focus({ preventScroll:true });
-    };
+    return () => el.close();
   }, [card?.id]);
 
   const open = (event, row) => {
