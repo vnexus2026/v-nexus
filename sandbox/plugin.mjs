@@ -2,7 +2,7 @@ import {resolve} from 'node:path';
 import {readFileSync} from 'node:fs';
 
 // The preview has a separate dependency graph. Never serve the release build in a sandbox.
-export function isolatedPreview(staticDirs,{fullBeta=false}={}) {
+export function isolatedPreview(staticDirs,{fullBeta=false,nativePolicy=null}={}) {
     return {
         name:'vnexus-isolated-preview',
         enforce:'pre',
@@ -16,7 +16,7 @@ export function isolatedPreview(staticDirs,{fullBeta=false}={}) {
                     .replace('<meta name="robots" content="index, follow">','')
                     .replace('<head>',`<head>
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; form-action 'none'; base-uri 'none'; frame-src ${fullBeta?"'self'":"'none'"}; object-src 'none'; worker-src 'none'">`);
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src ${nativePolicy ? nativePolicy.connect : "'none'"}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; form-action 'none'; base-uri 'none'; frame-src ${nativePolicy ? nativePolicy.frames : (fullBeta?"'self'":"'none'")}; object-src 'none'; worker-src 'none'">`);
             }
         },
         transform(code,id){

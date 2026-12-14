@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
+import { stageTarget } from "./integration/target.mjs";
 
 const staticFiles = [
   "firebase-messaging-sw.js",
@@ -75,16 +76,22 @@ export default defineConfig(({ mode }) => {
   }
   const isolated = true;
   const fullBeta = mode === "full-beta";
+  const nativeBeta = ["native-staging","native-emulator"].includes(mode);
+  const nativeStage = mode==="native-staging" ? stageTarget(loadEnv(mode,resolve("."),"VITE_VNEXUS_STAGING_")) : null;
+  const nativePolicy = nativeStage ? {
+    connect:"https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com",
+    frames:"https://"+nativeStage.config.authDomain+" https://accounts.google.com",
+  } : nativeBeta ? {connect:"http://127.0.0.1:9099 http://127.0.0.1:8080 http://localhost:9099 http://localhost:8080",frames:"'none'"} : null;
   return {
     appType: 'spa',
-    define: isolated ? { 'import.meta.env.MODE': JSON.stringify('sandbox'), __VN_FULL_BETA__:JSON.stringify(fullBeta) } : {},
+    define: isolated ? { 'import.meta.env.MODE': JSON.stringify('sandbox'), __VN_FULL_BETA__:JSON.stringify(fullBeta), __VN_NATIVE_BETA__:JSON.stringify(nativeBeta) } : {},
     base: './',
     publicDir: isolated ? 'sandbox/public' : false,
     build: {
-      outDir: fullBeta ? 'dist-full-beta' : mode === 'sandbox' ? 'dist-demo' : 'dist',
+      outDir: nativeBeta ? 'dist-native-beta' : fullBeta ? 'dist-full-beta' : mode === 'sandbox' ? 'dist-demo' : 'dist',
       emptyOutDir: true,
       sourcemap: false,
     },
-    plugins: [isolated ? isolatedPreview(staticDirs,{fullBeta}) : copyStaticPublishFiles()],
+    plugins: [isolated ? isolatedPreview(staticDirs,{fullBeta,nativePolicy}) : copyStaticPublishFiles()],
   };
 });
