@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { initializeApp, deleteApp } from 'firebase/app';
+import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth,
+  signInWithEmailAndPassword } from 'firebase/auth';
+import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer,
+  getDocsFromServer, getFirestore, serverTimestamp, setDoc, terminate } from 'firebase/firestore';
+import { emulatorTarget } from './target.mjs';
+const contexts=[];
+const password='local-demo-only-2026';
+function pair(name) {
+  const app=initializeApp(emulatorTarget,name);
+  const auth=getAuth(app);
+  connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});
+  const db=getFirestore(app);
+  connectFirestoreEmulator(db,'127.0.0.1',8080);
+  contexts.push({app,db});
+  return {auth,db};
+}
+async function createTester(name) {
+  const ctx=pair(name);
+  const email=name+'@example.invalid';
+  let user;
+  try {({user}=await createUserWithEmailAndPassword(ctx.auth,email,password));}
+  catch(e) {
+    if(e.code!=='auth/email-already-in-use') throw e;
+    ({user}=await signInWithEmailAndPassword(ctx.auth,email,password));
+  }
+  return {...ctx,uid:user.uid};
+}
+const ref=(ctx,uid)=>doc(ctx.db,'integrationChecks',uid);
+const denied=(op)=>assert.rejects(op, {code:'permission-denied'});
+try {
+  // Seed the allowlist as the local emulator admin, never against a hosted project.
+  const a=await createTester('member');
+  const b=await createTester('other');
+  const outsider=await createTester('unlisted');
+  const anon=pair('anonymous');
+  for(const who of [a,b]){
+    const p='http://127.0.0.1:8080/v1/projects/demo-vnexus/databases/(default)/documents/integrationTesters/'+encodeURIComponent(who.uid);
+    const r=await fetch(p,{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':'Bearer owner'},body:JSON.stringify({fields:{enabled:{booleanValue:true}}})});
+    if(!r.ok) throw new Error('Local allowlist seeding failed: HTTP '+r.status);
+  }
+  const val=()=>({nonce:randomUUID(),updatedAt:serverTimestamp()});
+  const saved=val();
+  await setDoc(ref(a,a.uid),saved);
+  assert.equal((await getDocFromServer(ref(a,a.uid))).get('nonce'),saved.nonce);
+  await setDoc(ref(b,b.uid),val());
+  await denied(()=>getDocFromServer(ref(b,a.uid)));
+  await denied(()=>setDoc(ref(b,a.uid),val()));
+  await denied(()=>getDocFromServer(ref(anon,a.uid)));
+  await denied(()=>setDoc(ref(outsider,outsider.uid),val()));
+  await denied(()=>setDoc(doc(outsider.db,'integrationTesters',outsider.uid),{enabled:true}));
+  await denied(()=>setDoc(ref(a,a.uid),{...val(),extra:'blocked'}));
+  await denied(()=>setDoc(doc(a.db,'members',a.uid),val()));
+  await denied(()=>getDocsFromServer(collection(a.db,'integrationChecks')));
+  await denied(()=>deleteDoc(ref(a,a.uid)));
+  console.log('PASS: one server readback, two allowed accounts, nine expected denials.');
+} finally {
+  await Promise.all(contexts.map(async({app,db})=>{await terminate(db);await deleteApp(app);}));
+}
