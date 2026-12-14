@@ -12,6 +12,20 @@ service cloud.firestore {
         && request.resource.data.nonce.matches('^[0-9a-f-]{36}$')
         && request.resource.data.updatedAt == request.time;
     }
+    function allowedCardData() {
+      let card = request.resource.data;
+      return card.keys().hasAll(['displayName', 'category', 'bio', 'updatedAt'])
+        && card.keys().hasOnly(['displayName', 'category', 'bio', 'updatedAt'])
+        && card.displayName is string && card.displayName.size() >= 1 && card.displayName.size() <= 40
+        && card.category in ['遊戲', '聊天', '音樂', '創作', '其他']
+        && card.bio is string && card.bio.size() <= 200
+        && card.updatedAt == request.time;
+    }
+    match /stagingVtuberCards/{uid} {
+      allow get: if request.auth != null && qualified(request.auth.uid);
+      allow list: if request.auth != null && qualified(request.auth.uid) && request.query.limit <= 20;
+      allow create, update: if qualified(uid) && allowedCardData();
+    }
     match /integrationChecks/{uid} {
       allow get: if qualified(uid);
       allow create, update: if qualified(uid) && validCheck();

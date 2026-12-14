@@ -4,7 +4,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth,
   signInWithEmailAndPassword } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer,
-  getDocsFromServer, getFirestore, serverTimestamp, setDoc, terminate } from 'firebase/firestore';
+  getDocsFromServer, getFirestore, limit, query, serverTimestamp, setDoc, terminate } from 'firebase/firestore';
 import { emulatorTarget } from './target.mjs';
 const contexts=[];
 const password='local-demo-only-2026';
@@ -56,6 +56,26 @@ try {
   await denied(()=>getDocsFromServer(collection(a.db,'integrationChecks')));
   await denied(()=>deleteDoc(ref(a,a.uid)));
   console.log('PASS: one server readback, two allowed accounts, nine expected denials.');
+  const cards='stagingVtuberCards';
+  const card=(ctx,owner)=>doc(ctx.db,cards,owner);
+  const cardData=(displayName)=>({displayName,category:'遊戲',bio:'Staging 假資料',updatedAt:serverTimestamp()});
+  await setDoc(card(a,a.uid),cardData('測試星貓'));
+  assert.equal((await getDocFromServer(card(b,a.uid))).get('displayName'),'測試星貓');
+  assert.equal((await getDocsFromServer(query(collection(b.db,cards),limit(12)))).size,1);
+  await setDoc(card(a,a.uid),cardData('測試星貓改名'));
+  await setDoc(card(b,b.uid),cardData('測試兔'));
+  await denied(()=>setDoc(card(b,a.uid),cardData('不該能改')));
+  await denied(()=>getDocFromServer(card(anon,a.uid)));
+  await denied(()=>getDocFromServer(card(outsider,a.uid)));
+  await denied(()=>setDoc(card(outsider,outsider.uid),cardData('未核准測試者')));
+  await denied(()=>getDocsFromServer(collection(b.db,cards)));
+  await denied(()=>getDocsFromServer(query(collection(b.db,cards),limit(21))));
+  await denied(()=>setDoc(card(a,a.uid),{...cardData('隨意欄位'),role:'admin'}));
+  await denied(()=>setDoc(card(a,a.uid),{...cardData('過長介紹'),bio:'x'.repeat(201)}));
+  await denied(()=>setDoc(card(a,a.uid),{...cardData('不合法類型'),category:'not-allowed'}));
+  await denied(()=>deleteDoc(card(a,a.uid)));
+  assert.equal((await getDocFromServer(card(a,a.uid))).get('displayName'),'測試星貓改名');
+  console.log('PASS: own card create/update; approved peer can read/list; ten expected card denials.');
 } finally {
   await Promise.all(contexts.map(async({app,db})=>{await terminate(db);await deleteApp(app);}));
 }
