@@ -53,3 +53,26 @@
 #bulletin .board-post .actions{margin-top:.65rem}
 #bulletin-form{padding:1rem;background:#111a2c;border:1px solid #425276;border-radius:.5rem}
 #bulletin-form h3{margin:0}
+
+#root.beta-shell{min-height:100dvh}
+.beta-header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1.25rem;padding:.55rem max(1rem,calc((100vw - 80rem)/2));background:#121722;border-bottom:1px solid #303b4b}
+.beta-brand{display:flex;align-items:center;gap:.45rem;font-weight:900;letter-spacing:.07em;color:#ecf2ff;text-decoration:none}
+.beta-brand img{width:28px;height:28px}
+.beta-brand span{color:#75e8c5;font-size:.75rem}
+.beta-nav{display:flex;flex-wrap:wrap;gap:.15rem}
+.beta-nav a{padding:.55rem .75rem;color:#c0cde1;text-decoration:none;font-size:.95rem;font-weight:650;border-bottom:2px solid transparent}
+.beta-nav a[aria-current=page]{border-color:#00e5b0;color:#8af6dc}
+.beta-account,.beta-content,#beta-needs-login{width:min(100% - 2rem,68rem);margin-inline:auto}
+.beta-account{padding:.85rem 0;border-bottom:1px solid #303b4b;font-size:.88rem}
+.beta-account p{margin:.25rem 0}
+.beta-account #status{padding:0;background:none}
+.beta-account button,.beta-diagnostics summary{margin-top:.35rem}
+.beta-diagnostics summary{cursor:pointer;color:#adc4db}
+#beta-main{max-width:none;margin:0;padding:0 0 3rem;background:none;border:0}
+#beta-main .nx-hero{margin:0}
+.beta-lobby-links{padding-block:1rem 2rem}
+.beta-lobby-links .nx-actions a{text-decoration:none}
+.beta-content>section{border:none!important}
+.beta-content #dm-conversation{border-left:2px solid #75e8c5;padding-left:.85rem;margin-top:1rem}
+#beta-needs-login{margin-top:1rem;padding:1rem;background:#18233b;border-radius:.4rem}
+@media(max-width:560px){.beta-nav{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.beta-nav a{padding:.55rem .25rem;text-align:center;font-size:.85rem}}

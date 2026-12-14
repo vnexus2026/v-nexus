@@ -3,20 +3,36 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>V-Nexus Firebase 整合驗證</title>
+<title>V-Nexus 2.0｜整合 Beta 測試站</title>
 <link rel="stylesheet" href="./style.css">
 </head>
-<body><main>
-<p class="eyebrow">V-NEXUS / STAGING</p>
-<h1>Firebase 整合驗證</h1>
+<body><div id="root" class="beta-shell">
+<header class="beta-header">
+<a class="beta-brand" href="#home"><img src="../nexus/mark.svg" alt="">V-NEXUS <span>BETA</span></a>
+<nav class="beta-nav" aria-label="網站導覽">
+<a href="#home" data-beta-link="home">大廳</a>
+<a href="#cards" data-beta-link="cards">尋找夥伴</a>
+<a href="#bulletin" data-beta-link="bulletin">佈告欄</a>
+<a href="#dm" data-beta-link="dm">私訊</a>
+</nav>
+</header>
+<div class="beta-account" aria-label="測試帳號與環境">
+<p class="eyebrow">獨立測試環境</p>
 <p id="environment">正在確認測試環境…</p>
 <p>只連獨立測試資料庫。請用虛構暱稱和介紹，不要填真實聯絡資訊。</p>
 <p id="status" role="status" aria-live="polite">尚未登入。</p>
 <div class="actions">
 <button id="login" type="button" disabled>登入測試帳號</button>
-<button id="write" type="button" disabled>測試寫入並讀回</button>
 <button id="logout" type="button" disabled>登出</button>
 </div>
+<details class="beta-diagnostics"><summary>測試工具</summary>
+<button id="write" type="button" disabled>測試寫入並讀回</button>
+</details>
+</div>
+<main id="beta-main">
+<div id="home" data-beta-page="home"><div id="beta-lobby"></div></div>
+<p id="beta-needs-login" role="status" hidden>請先登入測試帳號，才能使用這個功能。</p>
+<div class="beta-content" data-beta-page="cards" hidden>
 <section id="cards" hidden aria-labelledby="card-heading">
 <h2 id="card-heading">VTuber 測試名片</h2>
 <p id="cards-status" role="status" aria-live="polite"></p>
@@ -30,7 +46,8 @@
 <button id="card-save" type="submit" disabled>儲存我的測試名片</button>
 </form>
 <div id="partner-root" class="partner-directory"></div>
-</section>
+</section></div>
+<div class="beta-content" data-beta-page="bulletin" hidden>
 <section id="bulletin" hidden aria-labelledby="bulletin-heading">
 <div class="board-heading">
 <div><p class="eyebrow">BULLETIN BOARD / STAGING</p><h2 id="bulletin-heading">新版佈告欄</h2>
@@ -59,9 +76,11 @@
 <p id="bulletin-count" role="status"></p>
 <div id="bulletin-public-panel"><h3>目前發布中（最多讀取 15 筆）</h3><ul id="bulletin-list"></ul></div>
 <div id="bulletin-mine-panel" hidden><h3>我的貼文（含下架，最多讀取 15 筆）</h3><ul id="bulletin-mine"></ul></div>
-</section>
+</section></div>
+<div class="beta-content beta-dm" data-beta-page="dm" hidden>
 <section id="dm" hidden aria-labelledby="dm-heading">
-<h2 id="dm-heading">Staging 測試私訊</h2>
+<p class="eyebrow">MESSAGES / STAGING</p>
+<h2 id="dm-heading">私訊</h2>
 <p>只有對話的兩位測試成員能讀寫。請勿輸入真實聯絡資訊。收件人須有測試名片。</p>
 <p id="dm-status" role="status" aria-live="polite"></p>
 <label for="dm-peer">測試收件人</label>
@@ -77,6 +96,6 @@
 <button id="dm-send" type="submit" disabled>送出測試訊息</button>
 </form>
 </div>
-</section>
-</main><script src="./main.js" type="module"></script></body>
+</section></div>
+</main></div><script src="./main.js" type="module"></script></body>
 </html>

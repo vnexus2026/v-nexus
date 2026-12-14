@@ -50,22 +50,7 @@ export function HeroHome({profiles,partners,creators,navigate,open,onCreateBulle
  const count=team?1+(team.applicants?.length||0):0;
  const visible=partners.length?[...partners,...partners].slice((batch*4)%partners.length,(batch*4)%partners.length+Math.min(4,partners.length)):[];
  return <>
-  <section className="nx-hero"><div className="nx-wide nx-stage">
-   <div className="nx-hero-copy">
-    <div className="nx-cap"><i/>SQUAD LOBBY<span className="nx-live-dot"/><b>{onlineCount===null?profiles.length:onlineCount}{onlineCount>=100?'+':''}</b>{onlineCount===null?'公開名片':'人在線'}</div>
-    <h1>戰術小隊<span>大廳</span></h1>
-    <p>找夥伴、揪團開台，展開你的下一場聯動。</p>
-    <div className="nx-actions"><button className="nx-btn red" onClick={onCreateBulletin}><Plus/>發起新組隊</button>
-     <button className="nx-btn wire" onClick={()=>navigate('grid')}><UserRoundSearch/>尋找夥伴</button></div>
-   </div>
-   {team&&<aside className="nx-squad">
-    <button onClick={()=>viewApplicants(team)} className="nx-join-label">
-     <span><Signal size={15}/>即時補位 <ChevronRight size={14}/></span>
-     <strong className="nx-num">{String(count).padStart(2,'0')} <em>/ {String(seatsOf(team)).padStart(2,'0')}</em></strong>
-    </button>
-    <Slots large team={team} open={open} limit={4} apply={()=>viewApplicants(team)}/>
-   </aside>}
-  </div></section>
+  <LobbyHero {...{team,count,onlineCount,profiles,viewApplicants,open,onCreateBulletin,navigate}}/>
   <Radar {...{profiles,stories,open,compose,navigate,seen}}/>
   <div className="nx-wide nx-lobby">
    <section className="nx-queue"><Heading Icon={Layers} title="組隊列隊" link="全部揪團" action={()=>navigate('bulletin')}/>
@@ -111,4 +96,23 @@ export function HeroHome({profiles,partners,creators,navigate,open,onCreateBulle
    <div className="nx-stats">{stats.map(([k,n])=><span key={k}>{k} <b className="nx-num">{n??'–'}</b></span>)}</div>
   </div>
  </>
+}
+
+export function LobbyHero({team,count,onlineCount,profiles=[],viewApplicants,open,onCreateBulletin,navigate,beta=false}) {
+ return (<section className="nx-hero"><div className="nx-wide nx-stage">
+   <div className="nx-hero-copy">
+    <div className="nx-cap"><i/>SQUAD LOBBY{beta?<b>STAGING BETA</b>:<><span className="nx-live-dot"/><b>{onlineCount===null?profiles.length:onlineCount}{onlineCount>=100?'+':''}</b>{onlineCount===null?'公開名片':'人在線'}</>}</div>
+    <h1>戰術小隊<span>大廳</span></h1>
+    <p>找夥伴、揪團開台，展開你的下一場聯動。</p>
+    <div className="nx-actions"><button className="nx-btn red" onClick={onCreateBulletin}><Plus/>{beta?"到佈告欄揪團":"發起新組隊"}</button>
+     <button className="nx-btn wire" onClick={()=>navigate('grid')}><UserRoundSearch/>尋找夥伴</button></div>
+   </div>
+   {team&&<aside className="nx-squad">
+    <button onClick={()=>viewApplicants(team)} className="nx-join-label">
+     <span><Signal size={15}/>即時補位 <ChevronRight size={14}/></span>
+     <strong className="nx-num">{String(count).padStart(2,'0')} <em>/ {String(seatsOf(team)).padStart(2,'0')}</em></strong>
+    </button>
+    <Slots large team={team} open={open} limit={4} apply={()=>viewApplicants(team)}/>
+   </aside>}
+  </div></section>);
 }
