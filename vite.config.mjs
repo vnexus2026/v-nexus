@@ -66,13 +66,24 @@ function copyStaticPublishFiles() {
   };
 }
 
-export default defineConfig({
-  appType: "spa",
-  base: "./",
-  build: {
-    outDir: "dist",
-    emptyOutDir: true,
-    sourcemap: true,
-  },
-  plugins: [copyStaticPublishFiles()],
+import { isolatedPreview } from './sandbox/plugin.mjs';
+
+export default defineConfig(({ mode }) => {
+  // This source is a mock-only review branch; never publish it to production.
+  if ([process.env.VERCEL_TARGET_ENV, process.env.VERCEL_ENV].includes('production')) {
+    throw new Error('V-Nexus mock-only preview must not be deployed to Production.');
+  }
+  const isolated = true;
+  return {
+    appType: 'spa',
+    define: isolated ? { 'import.meta.env.MODE': JSON.stringify('sandbox') } : {},
+    base: './',
+    publicDir: isolated ? 'sandbox/public' : false,
+    build: {
+      outDir: mode === 'sandbox' ? 'dist-demo' : 'dist',
+      emptyOutDir: true,
+      sourcemap: false,
+    },
+    plugins: [isolated ? isolatedPreview(staticDirs) : copyStaticPublishFiles()],
+  };
 });

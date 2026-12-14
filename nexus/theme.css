@@ -1,0 +1,34 @@
+/* Shared tokens for the original forms, admin and member tools. */
+#root :is([class~="bg-[#181B25]"],[class^="bg-[#181B25]/"]){background-color:var(--panel)}
+#root :is([class~="bg-[#0F111A]"],[class~="bg-[#11131C]"]){background-color:var(--ink)}
+#root [class~="bg-[#1D2130]"]{background-color:var(--raised)}
+#root [class~="border-[#2A2F3D]"]{border-color:var(--edge)}
+#root :is([class~="text-[#A78BFA]"],[class~="text-[#8B5CF6]"],[class~="text-[#C4B5FD]"],[class~="text-[#38BDF8]"]){color:var(--mint)}
+#root :is([class~="text-[#94A3B8]"],[class~="text-[#64748B]"]){color:var(--dim)}
+#root :is([class*="bg-[#8B5CF6]/"],[class*="bg-[#38BDF8]/"]){background-color:#00e5b012;border-color:#00e5b040}
+#root :is([class~="bg-[#8B5CF6]"],[class~="bg-[#38BDF8]"]){color:#061a14;background-color:var(--mint);border-color:var(--mint)}
+#root button:is([class~="bg-[#8B5CF6]"],[class~="bg-[#38BDF8]"],[class~="bg-[#22C55E]"]){clip-path:var(--cut);border-radius:0;box-shadow:none}
+#root button[class~="bg-[#8B5CF6]"]:hover,#root button[class~="bg-[#38BDF8]"]:hover{filter:brightness(1.15)}
+#root [class~="border-[#8B5CF6]"]{border-color:var(--mint)}
+#root input{accent-color:var(--mint)}
+#root .vnexus-app-shell :is(.rounded-2xl,.rounded-3xl,.rounded-xl,.rounded-lg){border-radius:3px}
+#root .vnexus-app-shell button.rounded-full:not([class*="w-"]){border-radius:2px}
+#root .nx-feed button{border-radius:2px}
+#root .nx-feed button[title="查看名片"]{border-radius:0}
+#root .nx-admin{--bar:var(--ns-height);--bg:#0d0f14;--panel:#151922;--top:#11151d;--line:#262d3b;--text:#eceef2;--sub:#b4bcc9;--muted:#94a0b4;--violet:#00e5b0;--tint:#00e5b014;--radius:3px;font-family:var(--nx-font)}
+#root .nx-admin .ax .nav button.active{border-radius:0;color:var(--mint);background:#00e5b017;box-shadow:inset 2px 0 var(--mint)}
+#root .nx-admin .ax :is(.btn.primary,.week button.selected){background:var(--mint);color:#061a14;clip-path:var(--cut);box-shadow:none;border-radius:0}
+#root .nx-admin .ax .metric{border-radius:0;clip-path:var(--cut)}
+#root .nx-admin .ax .metric:first-child{background:linear-gradient(100deg,#151922,#103831);border-color:#00e5b04d}
+#root .nx-admin .ax .metric:first-child svg{filter:hue-rotate(-99deg)}
+#root .nx-admin .ax .round{clip-path:var(--cut);border-radius:0;background:var(--raised);color:var(--mint)}
+#root .nx-admin .ax .metric strong{font-family:var(--mono)}
+#root .nx-admin .ax .member img{border-radius:0;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+#root .nx-admin .ax .paper{border-radius:2px}
+#root .nx-admin .ax :is(.tabs,.filters) button.active{color:var(--mint);border-bottom-color:var(--mint)}
+#root .nx-admin .ax .metric .lucide{color:var(--dim)}
+#root .nx-admin .ax .ax-vtubers .nx-native .self-end button:first-child{background:#00e5b016;color:var(--mint);border-color:#00e5b043}
+#root .nx-admin .ax .ax-collabs .nx-native button[class~="bg-[#EF4444]"]{background:var(--red)}
+#root .ns-top .ns-avatar{border:0}
+@media(max-width:767px){#root .ns-chat>button{display:none}#root .ns-chat>div{bottom:0}#root .ns-chat{bottom:12px!important;right:8px}}
+@media(prefers-reduced-motion:reduce){html:focus-within{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;transition:none!important}}

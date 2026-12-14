@@ -4,17 +4,21 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --mode sandbox --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --mode sandbox --host 0.0.0.0",
+    "build:beta": "vite build --mode sandbox --outDir dist",
+    "build:demo": "vite build --mode sandbox"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-free": "^6.5.1",
     "firebase": "11.6.1",
+    "lucide-react": "^0.468.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "tailwindcss": "^3.4.17",
     "vite": "^5.4.21"
   }
 }
-

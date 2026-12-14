@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-demo/
+ui-preview/
+.vercel/
+.env
+.env.*
+sandbox/public/assets/profiles/
