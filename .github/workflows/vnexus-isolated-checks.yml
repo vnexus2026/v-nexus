@@ -31,7 +31,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/vn-browser"
           "$RUNNER_TEMP/vn-browser/bin/python" -m pip install 'playwright==1.52.0'
-          "$RUNNER_TEMP/vn-browser/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/vn-browser/bin/python" -m playwright install chromium
           echo "$RUNNER_TEMP/vn-browser/bin" >> "$GITHUB_PATH"
       - name: Verify directory card return (desktop and mobile widths)
         run: bash checks/ci-partner-return.sh
