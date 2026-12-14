@@ -1,4 +1,4 @@
-*{box-sizing:border-box}body{margin:0;background:#0e1423;color:#e7efff;font:1rem/1.6 system-ui,sans-serif}main{max-width:40rem;margin:4rem auto;padding:2rem;border:1px solid #425276;border-radius:1rem;background:#18233b}h1{line-height:1.2}.eyebrow{color:#b0cbff;letter-spacing:.1em}#status{padding:1rem;background:#0e1423;border-radius:.5rem}.actions{display:flex;flex-wrap:wrap;gap:.7rem}button{padding:.65rem 1rem;min-height:44px;border:0;border-radius:.5rem;color:#101629;background:#c3d7ff;font:inherit}button:disabled{opacity:.45}button:focus-visible{outline:3px solid #ffd79a;outline-offset:3px}@media(max-width:680px){main{margin:1.25rem;padding:1.25rem}}
+*{box-sizing:border-box}body{margin:0;background:#0e1423;color:#e7efff;font:1rem/1.6 system-ui,sans-serif}main{max-width:54rem;margin:4rem auto;padding:2rem;border:1px solid #425276;border-radius:1rem;background:#18233b}h1{line-height:1.2}.eyebrow{color:#b0cbff;letter-spacing:.1em}#status{padding:1rem;background:#0e1423;border-radius:.5rem}.actions{display:flex;flex-wrap:wrap;gap:.7rem}button{padding:.65rem 1rem;min-height:44px;border:0;border-radius:.5rem;color:#101629;background:#c3d7ff;font:inherit}button:disabled{opacity:.45}button:focus-visible{outline:3px solid #ffd79a;outline-offset:3px}@media(max-width:680px){main{margin:1.25rem;padding:1.25rem}}
 
 #cards{border-top:1px solid #425276;margin-top:1.25rem;padding-top:.6rem}
 #cards-status{min-height:1.6em;color:#bfdbff}
@@ -25,3 +25,16 @@
 #dm ul{list-style:none;padding:0;display:grid;gap:.65rem}
 #dm-messages li{background:#111a2c;border:1px solid #425276;border-radius:.5rem;padding:.75rem;overflow-wrap:anywhere}
 #dm-messages p{margin:.35rem 0 0;white-space:pre-wrap}
+
+.partner-directory{--panel:#171e2b;--fg:#ecf2ff;--dim:#a8b6cd;--mint:#76ebc7;--edge:#425276;--cut:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.partner-directory .nx-cap,.partner-count{color:#abdbd3}
+.partner-directory .nx-wall{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.partner-directory .nx-creator{min-height:11rem}
+.partner-directory :is(h1,h2,.nx-fields p){margin:.35rem 0}
+.partner-directory .nx-portrait-main{max-width:72px}
+.partner-directory .partner-summary{font-size:.85rem;color:#b7c6df}
+.partner-search{display:grid;gap:.4rem}
+.partner-search input{width:100%;padding:.7rem;border:1px solid #637499;border-radius:.4rem;color:#e7efff;background:#111a2c;font:inherit}
+.partner-directory .partner-detail{padding:1.25rem}
+.partner-detail p{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:620px){.partner-directory .nx-wall{grid-template-columns:minmax(0,1fr)}}

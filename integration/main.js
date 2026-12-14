@@ -4,6 +4,7 @@ import { GoogleAuthProvider, connectAuthEmulator, inMemoryPersistence, getAuth, 
 import { connectFirestoreEmulator, getDocFromServer, doc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulatorTarget } from './target.mjs';
 import { mountCards } from './cards.js';
+import { mountPartnerDirectory } from './partner-directory.jsx';
 import { mountBulletin } from './bulletin.js';
 import { mountMessages } from './messages.js';
 
@@ -25,7 +26,7 @@ async function start() {
     connectFirestoreEmulator(db,'127.0.0.1',8080);
   }
   await setPersistence(auth,inMemoryPersistence);
-  mountCards(auth,db);
+  mountCards(auth,db,mountPartnerDirectory($('partner-root')));
   mountBulletin(auth,db);
   mountMessages(auth,db);
   $('environment').textContent = stage ? '獨立 Firebase：'+cfg.projectId : '本機模擬器：'+cfg.projectId;

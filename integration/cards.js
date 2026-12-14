@@ -5,7 +5,7 @@ const categoryChoices = new Set(['遊戲', '聊天', '音樂', '創作', '其他
 const group = 'stagingVtuberCards';
 function fieldLimit(value, length) { return Array.from(value).length <= length; }
 
-export function mountCards(auth, db) {
+export function mountCards(auth, db, publish) {
   const form = $('card-form');
   const save = $('card-save');
   const status = (s) => { $('cards-status').textContent = s; };
@@ -13,22 +13,10 @@ export function mountCards(auth, db) {
   let writableUid = '';
   const active = (epoch, uid) => epoch === revision && auth.currentUser?.uid === uid;
   function listCards(docs, uid) {
-    const rows = docs.map((snap) => {
-      const card = snap.data();
-      const row = document.createElement('li');
-      const title = document.createElement('strong');
-      const bio = document.createElement('p');
-      title.textContent = `${card.displayName}・${card.category}${snap.id === uid ? '（我的名片）' : ''}`;
-      bio.textContent = card.bio;
-      row.append(title,bio);
-      return row;
-    });
-    if (!rows.length) {
-      const empty = document.createElement('li');
-      empty.textContent = '還沒有測試名片。先建立一張吧。';
-      rows.push(empty);
-    }
-    $('card-list').replaceChildren(...rows);
+    publish(docs.map(snap => {
+      const {displayName, category, bio} = snap.data();
+      return {id:snap.id,displayName,category,bio};
+    }).filter(row => [row.displayName,row.category,row.bio].every(value => typeof value === 'string')), uid);
   }
   async function load(uid, epoch, populate) {
     const own = await getDocFromServer(doc(db, group, uid));
@@ -54,7 +42,7 @@ export function mountCards(auth, db) {
     const epoch = ++revision;
     writableUid = '';
     form.reset();
-    $('card-list').replaceChildren();
+    publish([], null);
     $('cards').hidden = !user;
     save.disabled = true;
     if(!user) return;

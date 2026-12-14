@@ -37,5 +37,7 @@ jobs:
         run: bash checks/ci-partner-return.sh
       - name: Verify Firestore rules and staging feature flows locally
         run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:?Hosted runner is missing JDK 21}"
+          export PATH="$JAVA_HOME/bin:$PATH"
           java -version
           npm exec --yes --package=firebase-tools@15.39.0 -- firebase emulators:exec --only auth,firestore --project demo-vnexus --config integration/firebase.json 'bash integration/ci-local.sh'
