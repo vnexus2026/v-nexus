@@ -20,7 +20,7 @@ with sync_playwright() as pw:
             for key in ('x','y','width'):
                 assert abs(a[key]-c[key])<2, (width,selector,key,a,c)
         expect(w.locator('iframe')).to_have_count(0)
-        w.get_by_role('button',name='Google 登入').filter(visible=True).first.click()
+        w.locator('button.ns-login[title="Google 登入"]').click()
         card=w.get_by_role('button',name='查看 測試兔 的名片')
         expect(card).to_be_visible(timeout=15000)
         search=w.get_by_role('searchbox',name='搜尋夥伴')
