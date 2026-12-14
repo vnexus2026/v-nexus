@@ -4,8 +4,10 @@ import { GoogleAuthProvider, connectAuthEmulator, inMemoryPersistence, getAuth, 
 import { connectFirestoreEmulator, getDocFromServer, doc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulatorTarget } from './target.mjs';
 import { mountCards } from './cards.js';
+import { mountPartnerDirectory } from './partner-directory.jsx';
 import { mountBulletin } from './bulletin.js';
 import { mountMessages } from './messages.js';
+import { mountBetaNavigation } from './beta-nav.jsx';
 
 const $ = (id) => document.getElementById(id);
 const status = (message) => { $('status').textContent = message; };
@@ -25,9 +27,10 @@ async function start() {
     connectFirestoreEmulator(db,'127.0.0.1',8080);
   }
   await setPersistence(auth,inMemoryPersistence);
-  mountCards(auth,db);
+  mountCards(auth,db,mountPartnerDirectory($('partner-root')));
   mountBulletin(auth,db);
   mountMessages(auth,db);
+  const beta = mountBetaNavigation();
   $('environment').textContent = stage ? '獨立 Firebase：'+cfg.projectId : '本機模擬器：'+cfg.projectId;
   let busy=false;
   const toggle=()=>{
@@ -46,7 +49,8 @@ async function start() {
     } finally { busy=false;toggle(); }
   };
   onAuthStateChanged(auth,(user)=>{
-    status(user?'已登入。可測試依帳號隔離的 Firestore 讀寫。':'尚未登入。');
+    status(user?'已登入測試帳號。':'尚未登入。');
+    beta(Boolean(user));
     toggle();
   });
   $('login').onclick=()=>run(async()=>{

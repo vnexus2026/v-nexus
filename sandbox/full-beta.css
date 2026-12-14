@@ -1,0 +1,7 @@
+.vn-full-beta-status{margin-block:.45rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:.85rem;color:#aebfd4}
+.vn-full-beta-status p{margin:0}
+.vn-full-beta-status button{flex:none;padding:.5rem .65rem;border:1px solid #40675e;color:#87ecce;background:#152824}
+[data-vn-live-route=true] > :not(.vn-stage-frame){display:none!important}
+.vn-stage-frame{margin-block:.5rem 1rem}
+.vn-stage-frame iframe{display:block;width:100%;min-height:580px;height:78dvh;border:1px solid #344055;background:#151922}
+@media(max-width:600px){.vn-stage-frame{width:100%}.vn-stage-frame iframe{min-height:540px;height:82dvh;border-inline:0}}

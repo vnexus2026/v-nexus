@@ -1766,7 +1766,7 @@ const hasVerifiedMemberAccess = (profile) => Boolean(profile?.isVerified &&
 const isVisible = (v, currentUser) => {
     if (!v || !v.id)
         return false; // 確保 v 及其 id 存在
-    if (String(v.id || "").startsWith("mock"))
+    if (String(v.id || "").startsWith("mock") || (__VN_NATIVE_BETA__ && v.__stagingDirectory===true))
         return true;
     // ✅ 審核退回名片不得出現在公開列表 / 揪團 / 隨機配對。
     // 原本自己的名片會在未認證時被允許顯示，導致被管理員退回後仍可能在「尋找 VTuber 夥伴」看到自己名片，造成誤以為退回後又重新公開。
@@ -4560,6 +4560,7 @@ const ChatListContent = ({ currentUser, vtubers, onOpenChat, onDeleteChat, allCh
                     React.createElement("i", { className: "fa-solid fa-trash-can text-sm" })))));
     })));
 };
+import { FullBetaFrame, FullBetaStatus, fullBetaRoute } from './sandbox/full-beta.jsx';
 function App() {
     const getInitialView = () => {
         const hash = window.location.hash.replace("#", "");
@@ -4568,10 +4569,21 @@ function App() {
         return hash === "profile" ? "grid" : hash || "home";
     };
     const [currentView, setCurrentView] = useState(getInitialView());
-    const [peek,setPeek] = useState(null);
+    const [peek,setPeek] = useState(() =>
+        window.location.hash === "#grid" && window.history.state?.vnPartnerPreview
+            ? { id: window.history.state.vnPartnerPreview } : null);
+    const partnerReturnScroll = useRef(null);
+    useEffect(() => {
+        const onPop = () => {
+            const id = window.location.hash === "#grid" && window.history.state?.vnPartnerPreview;
+            setPeek(id ? { id } : null);
+        };
+        window.addEventListener("popstate", onPop);
+        return () => window.removeEventListener("popstate", onPop);
+    }, []);
     const [gameTab,setGameTab] = useState(0);
     const [timeTab,setTimeTab] = useState(0);
-    useEffect(()=>{setPeek(null);if(currentView!=="bulletin")setIsBulletinFormOpen(false)},[currentView]);
+    useEffect(()=>{if(currentView!=="grid")setPeek(null);if(currentView!=="bulletin")setIsBulletinFormOpen(false)},[currentView]);
     const [previousView, setPreviousView] = useState("grid");
     const [selectedVTuber, setSelectedVTuber] = useState(null);
     useEffect(() => {
@@ -4599,6 +4611,20 @@ function App() {
         const cached = localStorage.getItem(VTUBER_CACHE_KEY);
         return cached ? JSON.parse(cached) : [];
     });
+    const native = useRef(null);
+    const [nativeDirectory,setNativeDirectory] = useState({who:null,cards:null,error:null});
+    useEffect(()=>{
+        if(!__VN_NATIVE_BETA__)return;
+        let aborted=false;
+        let service=null;
+        const entry = new URL("/native-assets/adapter.js",window.location.origin).href;
+        import(/* @vite-ignore */ entry)
+          .then(mod=>mod.connectDirectory(update=>{if(!aborted)setNativeDirectory(update);}))
+          .then(api=>{if(aborted)api.unsubscribe();else {service=api;native.current=api;}})
+          .catch(()=>{if(!aborted)setNativeDirectory({who:null,cards:null,error:"測試登入暫時不可用。"});});
+        return ()=>{aborted=true;service?.unsubscribe();native.current=null;};
+    },[]);
+    const cardDirectory = __VN_NATIVE_BETA__ && nativeDirectory.cards!==null ? nativeDirectory.cards : realVtubers;
     const isAdmin = user && user.email === "member@example.invalid";
     const myProfile = user ? realVtubers.find((v) => v.id === user.uid) : null;
     const isVerifiedUser = isAdmin || hasVerifiedMemberAccess(myProfile);
@@ -5350,7 +5376,7 @@ function App() {
             setCommissionViewResetKey((key) => key + 1);
         }
     };
-    const navigate = (view, preserveScroll = false) => {
+    const navigate = (view, preserveScroll = false, replacePartnerPreview = false) => {
         const cleanView = view.replace("#", "");
         const isProfileRoute = cleanView.startsWith("profile/");
         const targetView = isProfileRoute ? "profile" : (cleanView === "profile" ? "grid" : cleanView || "home");
@@ -5370,7 +5396,11 @@ function App() {
             setCurrentView(targetView);
         }
         if (window.location.hash !== "#" + view) {
-            window.history.pushState(null, null, "#" + view);
+            if (replacePartnerPreview) {
+                window.history.replaceState({ vnPartnerProfile: true }, "", "#" + view);
+            } else {
+                window.history.pushState(null, "", "#" + view);
+            }
         }
         setIsMobileMenuOpen(false);
         window.vnexusRecheckMobileCss?.(40);
@@ -5415,9 +5445,9 @@ function App() {
             else {
                 setProfileIdFromHash(null);
                 setCurrentView(hash === "profile" ? "grid" : hash || "home");
-                if (!hash.startsWith("profile/")) {
-                    setTimeout(() => window.scrollTo(0, 0), 0);
-                }
+                const scrollY = hash === "grid" ? partnerReturnScroll.current : null;
+                partnerReturnScroll.current = null;
+                setTimeout(() => window.scrollTo(0, scrollY ?? 0), 0);
             }
             window.vnexusRecheckMobileCss?.(60);
         };
@@ -5429,10 +5459,10 @@ function App() {
     useEffect(() => {
         if (currentView === "profile" && profileIdFromHash && !isLoading) {
             // 先嘗試用 UID 找
-            let vt = realVtubers.find((v) => v.id === profileIdFromHash);
+            let vt = cardDirectory.find((v) => v.id === profileIdFromHash);
             // 如果找不到，嘗試用 slug 找
             if (!vt) {
-                vt = realVtubers.find((v) => v.slug === profileIdFromHash.toLowerCase());
+                vt = cardDirectory.find((v) => v.slug === profileIdFromHash.toLowerCase());
             }
             if (vt && (isVisible(vt, user) || isAdmin)) {
                 setSelectedVTuber(vt);
@@ -5443,7 +5473,7 @@ function App() {
                 navigate("grid");
             }
         }
-    }, [currentView, profileIdFromHash, realVtubers, isLoading]);
+    }, [currentView, profileIdFromHash, cardDirectory, isLoading]);
     useEffect(() => {
         const handleClickOutside = (e) => {
             if (notifRef.current && !notifRef.current.contains(e.target))
@@ -5938,6 +5968,7 @@ function App() {
         }
     };
     const handleOpenCollabModal = (targetVtuber) => {
+        if (__VN_NATIVE_BETA__ && targetVtuber?.__stagingDirectory) return showToast("這版尚未接入測試邀約。");
         if (!user)
             return showToast("請先登入！");
         setInviteMessage(draftFor(targetVtuber.id));
@@ -5945,6 +5976,11 @@ function App() {
         setIsCollabModalOpen(true);
     };
     const handleLogin = async () => {
+        if (__VN_NATIVE_BETA__) {
+            if(!native.current)return showToast(nativeDirectory.error ?? "測試登入正在初始化。");
+            try {await native.current.login();navigate("grid");showToast("已登入獨立測試站。");return true;}
+            catch {showToast("測試帳號登入未完成。");return false;}
+        }
         try {
             await signInWithPopup(auth, provider);
             showToast("🎉 登入成功！");
@@ -5959,11 +5995,19 @@ function App() {
         }
     };
     const handleLogout = async () => {
+        if (__VN_NATIVE_BETA__ && native.current) {
+            await native.current.logout(); navigate("grid");showToast("已登出測試站。");return;
+        }
         await signOut(auth);
         navigate("home");
         showToast("已登出");
     };
     const handleLoginOther = async () => {
+        if (__VN_NATIVE_BETA__) {
+            if(!native.current)return showToast(nativeDirectory.error ?? "測試登入正在初始化。");
+            try{await native.current.login(true);navigate("grid");return true;}
+            catch{showToast("測試帳號登入未完成。");return false;}
+        }
         const otherProvider = new GoogleAuthProvider();
         // 關鍵：強制要求 Google 顯示帳號選擇器
         otherProvider.setCustomParameters({ prompt: "select_account" });
@@ -6249,7 +6293,8 @@ function App() {
         return () => clearTimeout(timer);
     }, [searchInput]);
     const filteredVTubers = useMemo(() => {
-        return displayVtubers.filter((v) => {
+        const source = __VN_NATIVE_BETA__ && nativeDirectory.cards!==null ? nativeDirectory.cards : displayVtubers;
+        return source.filter((v) => {
             if (!v || !isVisible(v, user))
                 return false;
             const searchLower = (searchQuery || "").toLowerCase();
@@ -6286,7 +6331,7 @@ function App() {
                 matchZodiac);
         });
     }, [
-        displayVtubers,
+        displayVtubers,nativeDirectory.cards,
         searchQuery, gameTab,timeTab,
         selectedTags,
         selectedAgency,
@@ -7927,8 +7972,29 @@ function App() {
     const contextValue = useMemo(() => {
         return { user, isVerifiedUser, isAdmin, showToast, realVtubers, onlineUsers };
     }, [user, isVerifiedUser, isAdmin, showToast, realVtubers, onlineUsers]);
-    const viewCard = v=>{if(v?.id && isVisible(v,user)) {markStatusStoryViewed(v);setPeek(v)}};
+    const viewCard = v => {
+        if (__VN_FULL_BETA__ && currentView==="home") { navigate("grid"); return; }
+        if (!v?.id || !isVisible(v,user)) return;
+        markStatusStoryViewed(v);
+        if (currentView === "grid" && window.location.hash === "#grid") {
+            window.history[window.history.state?.vnPartnerPreview ? "replaceState" : "pushState"](
+                { vnPartnerPreview: v.id }, "", "#grid");
+        }
+        setPeek(v);
+    };
+    const closeCard = () => {
+        setPeek(null);
+        if (currentView === "grid" && window.history.state?.vnPartnerPreview) window.history.back();
+    };
+    const openFullCard = v => {
+        const fromPartners = currentView === "grid" && Boolean(window.history.state?.vnPartnerPreview);
+        if (fromPartners) partnerReturnScroll.current = window.scrollY;
+        setPeek(null);
+        setSelectedVTuber(v);
+        navigate("profile/"+v.id, false, fromPartners);
+    };
     const startSquad = () => {
+        if (__VN_FULL_BETA__) { navigate("bulletin"); return; }
         if (currentView !== "bulletin") goToBulletin();
         setNewBulletin(newRoom());
         setIsBulletinFormOpen(true);
@@ -7941,7 +8007,7 @@ function App() {
         onNavigateProfile:viewCard,onApply:handleApplyBulletin,onInvite:handleOpenCollabModal,
         onDeleteBulletin:handleDeleteBulletin,onEditBulletin:handleEditBulletin,
         openModalId:openBulletinModalId,onClearOpenModalId:()=>setOpenBulletinModalId(null),currentView});
-    const present = peek && realVtubers.find(v=>v.id===peek.id && isVisible(v,user));
+    const present = peek && cardDirectory.find(v=>v.id===peek.id && isVisible(v,user));
     return (React.createElement(AppContext.Provider, { value: contextValue },
         React.createElement("div", { className: "vnexus-app-shell flex flex-col min-h-screen relative", "data-vnexus-current-view": currentView },
             toastMsg && (React.createElement("div", { role: "status", className: "vnexus-toast-message fixed top-20 left-1/2 z-50 bg-[#181B25] border border-[#8B5CF6] text-white px-6 py-3 rounded-full shadow-sm flex items-center gap-3 font-bold text-sm", style: { position: "fixed", left: "50%", right: "auto", transform: "translate3d(-50%, 0, 0)", translate: "none", width: "min(32rem, calc(100vw - 2rem))", maxWidth: "calc(100vw - 2rem)", textAlign: "center", justifyContent: "center", alignItems: "center", boxSizing: "border-box", whiteSpace: "normal" } },
@@ -7949,12 +8015,13 @@ function App() {
                 " ",
                 toastMsg)),
             React.createElement(Header, {
-                user, isAdmin, isVerifiedUser, view: currentView, navigate, showToast,
-                login: handleLogin, other: handleLoginOther, logout: handleLogout,
+                user:__VN_NATIVE_BETA__ ? nativeDirectory.who : user, isAdmin, isVerifiedUser, view: currentView, navigate, showToast,
+                login: __VN_FULL_BETA__ ? async()=>{navigate("grid");return true;} : handleLogin,
+                other: __VN_FULL_BETA__ ? ()=>navigate("grid") : handleLoginOther, logout: handleLogout,
                 updates: () => setIsUpdatesModalOpen(true), rules: () => setIsRulesModalOpen(true),
                 tips: () => setIsTipsModalOpen(true), clearBell: () => setIsNotifOpen(false),
-                chat: () => setIsChatListOpen(true), invite: handleOpenCollabModal,
-                profiles: realVtubers.filter(v => isVisible(v, null)),
+                chat: __VN_FULL_BETA__ ? ()=>navigate("inbox") : () => setIsChatListOpen(true), invite: handleOpenCollabModal,
+                profiles: cardDirectory.filter(v => isVisible(v, null)),
                 openCard: viewCard,
                 adminCount: pendingVtubersCount + realArticles.filter(a => a.status === "pending").length,
                 unread: unreadCount, bolts: hasUnreadChat,
@@ -8000,11 +8067,13 @@ function App() {
                                                 " ",
                                                 React.createElement("i", { className: "fa-solid fa-arrow-right ml-1" })))))),
             }),
-            React.createElement("main", { className: `vnexus-route-main vnexus-view-${currentView} flex-1 pb-10`, "data-vnexus-view": currentView },
+            __VN_FULL_BETA__ && React.createElement(FullBetaStatus,{view:currentView,navigate}),
+            React.createElement("main", { className: `vnexus-route-main vnexus-view-${currentView} flex-1 pb-10`, "data-vnexus-view": currentView, "data-vn-live-route": __VN_FULL_BETA__ && fullBetaRoute(currentView) ? "true" : undefined },
+                __VN_FULL_BETA__ && React.createElement(FullBetaFrame,{view:currentView}),
                 present && React.createElement(CardDrawer,{v:present,user,schedule:formatSchedule(present),online:onlineUsers.has(present.id),
                     history:[...displayBulletins.filter(b=>b.userId===present.id), ...displayCollabs.filter(c=>c.userId===present.id)]
                         .sort((a,b)=>b.createdAt-a.createdAt).slice(0,5),
-                    close:()=>setPeek(null),open:v=>{setSelectedVTuber(v);navigate('profile/'+v.id)},
+                    close:closeCard,open:openFullCard,
                     invite:handleOpenCollabModal,chat:v=>{if(!isVerifiedUser)return showToast('通過名片認證後才能私訊');setChatTarget(v)}}),
                 currentView === "home" && (React.createElement(HomePage, { navigate: navigate,
                     onCreateBulletin:startSquad,onOpenRules:()=>setIsRulesModalOpen(true),onOpenUpdates:()=>setIsUpdatesModalOpen(true),
@@ -8063,6 +8132,7 @@ function App() {
                             "\u6211\u7684\u62DB\u52DF\u7BA1\u7406 (\u53EF\u5728\u6B64\u67E5\u770B\u8AB0\u6709\u610F\u9858)"),
                         React.createElement("div",{className:"sq-list"},displayBulletins.filter(b=>b.userId===user.uid).map(renderTeam)))))),
                 currentView==="grid" && (React.createElement("div",{id:"vtuber-partner-page-top",className:"nx-wide nx-partners"},
+                    __VN_NATIVE_BETA__ && nativeDirectory.error && React.createElement("p",{role:"status"},nativeDirectory.error),
                     React.createElement(PartnerHead, {user,game:gameTab,setGame:setGameTab,period:timeTab,setPeriod:setTimeTab,
                         query:searchQuery,setQuery:setSearchQuery,more:isMobileFilterOpen,showMore:setIsMobileFilterOpen,amount:filteredVTubers.length,
                         sort:sortOrder,setSort:value=>{setSortOrder(value);setShuffleSeed(Date.now())},tips:()=>setIsTipsModalOpen(true),
@@ -8127,6 +8197,11 @@ function App() {
                 currentView === "profile" && selectedVTuber && (React.createElement("div", { className: "bg-transparent text-slate-200 font-sans p-3 sm:p-5 min-h-screen w-full" },
                     React.createElement("div", { className: "max-w-4xl mx-auto animate-fade-in-up" },
                         React.createElement("button", { onClick: () => {
+                                if (window.history.state?.vnPartnerProfile) {
+                                    partnerReturnScroll.current ??= gridScrollY.current;
+                                    window.history.back();
+                                    return;
+                                }
                                 if (viewParticipantsCollab || openBulletinModalId) {
                                     navigate(previousView || "home", true);
                                 }
@@ -8144,7 +8219,7 @@ function App() {
                                             : previousView === "inbox" ? "返回我的信箱"
                                                 : previousView === "home" ? "返回首頁"
                                                     : previousView === "match" ? "返回配對"
-                                                        : "返回探索")),
+                                                        : "返回尋找夥伴")),
                         React.createElement("div", { className: "bg-[#181B25] rounded-2xl overflow-hidden border border-[#2A2F3D] shadow-sm relative z-10" },
                             React.createElement("div", { className: "h-36 sm:h-52 relative group bg-[#11131C]" },
                                 React.createElement(LazyImage, { src: sanitizeUrl(selectedVTuber.banner), containerCls: "absolute inset-0 w-full h-full opacity-70" }),

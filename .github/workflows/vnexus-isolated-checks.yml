@@ -1,7 +1,10 @@
 name: V-Nexus isolated checks
 on:
   push:
-    branches: [dot/v2-staging-ci]
+    branches: [dot/v2-staging-ci, dot/v2-beta-candidate]
+  pull_request:
+    branches: [dot/v2-staging-dm, dot/v2-staging-ci]
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
 concurrency:
@@ -28,9 +31,25 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/vn-browser"
           "$RUNNER_TEMP/vn-browser/bin/python" -m pip install 'playwright==1.52.0'
-          "$RUNNER_TEMP/vn-browser/bin/python" -m playwright install --with-deps chromium
+          "$RUNNER_TEMP/vn-browser/bin/python" -m playwright install chromium
           echo "$RUNNER_TEMP/vn-browser/bin" >> "$GITHUB_PATH"
+      - name: Verify directory card return (desktop and mobile widths)
+        run: bash checks/ci-partner-return.sh
       - name: Verify Firestore rules and staging feature flows locally
         run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:?Hosted runner is missing JDK 21}"
+          export PATH="$JAVA_HOME/bin:$PATH"
           java -version
           npm exec --yes --package=firebase-tools@15.39.0 -- firebase emulators:exec --only auth,firestore --project demo-vnexus --config integration/firebase.json 'bash integration/ci-local.sh'
+      - name: Verify original UI with embedded Beta routes
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:?Hosted runner is missing JDK 21}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash scripts/build-full-beta.sh emulator
+          npm exec --yes --package=firebase-tools@15.39.0 -- firebase emulators:exec --only auth,firestore --project demo-vnexus --config integration/firebase.json 'bash scripts/check-full-beta.sh'
+      - name: Compare native Beta layout and read staging cards
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:?Hosted runner is missing JDK 21}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash scripts/build-native-beta.sh emulator
+          npm exec --yes --package=firebase-tools@15.39.0 -- firebase emulators:exec --only auth,firestore --project demo-vnexus --config integration/firebase.json 'bash scripts/check-native-beta.sh'

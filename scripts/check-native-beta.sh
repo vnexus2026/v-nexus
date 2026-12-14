@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+node integration/emulator-check.mjs
+python -m http.server 3414 --bind 127.0.0.1 --directory dist-demo &
+base=$!
+python -m http.server 3415 --bind 127.0.0.1 --directory dist-native-beta &
+candidate=$!
+trap 'kill "$base" "$candidate" 2>/dev/null || true' EXIT
+for attempt in {1..20}; do
+  if curl -fs http://127.0.0.1:3414/ >/dev/null && curl -fs http://127.0.0.1:3415/ >/dev/null; then
+    python checks/native-layout.py
+    exit 0
+  fi
+  kill -0 "$base" "$candidate"
+  sleep 1
+done
+exit 1
