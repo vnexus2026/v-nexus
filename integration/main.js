@@ -3,6 +3,7 @@ import { GoogleAuthProvider, connectAuthEmulator, inMemoryPersistence, getAuth, 
   setPersistence, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth';
 import { connectFirestoreEmulator, getDocFromServer, doc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
 import { emulatorTarget } from './target.mjs';
+import { mountCards } from './cards.js';
 
 const $ = (id) => document.getElementById(id);
 const status = (message) => { $('status').textContent = message; };
@@ -22,6 +23,7 @@ async function start() {
     connectFirestoreEmulator(db,'127.0.0.1',8080);
   }
   await setPersistence(auth,inMemoryPersistence);
+  mountCards(auth,db);
   $('environment').textContent = stage ? '獨立 Firebase：'+cfg.projectId : '本機模擬器：'+cfg.projectId;
   let busy=false;
   const toggle=()=>{

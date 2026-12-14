@@ -10,12 +10,27 @@
 <p class="eyebrow">V-NEXUS / STAGING</p>
 <h1>Firebase 整合驗證</h1>
 <p id="environment">正在確認測試環境…</p>
-<p>只測登入和隔離資料庫讀寫，不使用會員資料、不寄信或推播。</p>
+<p>只連獨立測試資料庫。請用虛構暱稱和介紹，不要填真實聯絡資訊。</p>
 <p id="status" role="status" aria-live="polite">尚未登入。</p>
 <div class="actions">
 <button id="login" type="button" disabled>登入測試帳號</button>
 <button id="write" type="button" disabled>測試寫入並讀回</button>
 <button id="logout" type="button" disabled>登出</button>
 </div>
+<section id="cards" hidden aria-labelledby="card-heading">
+<h2 id="card-heading">VTuber 測試名片</h2>
+<p id="cards-status" role="status" aria-live="polite"></p>
+<form id="card-form">
+<label for="card-name">測試暱稱</label>
+<input id="card-name" maxlength="40" required placeholder="例：測試星貓">
+<label for="card-category">創作類型</label>
+<select id="card-category"><option>遊戲</option><option>聊天</option><option>音樂</option><option>創作</option><option>其他</option></select>
+<label for="card-bio">簡短介紹</label>
+<textarea id="card-bio" maxlength="200" rows="3" placeholder="例：只在測試站出沒的宇宙貓"></textarea>
+<button id="card-save" type="submit" disabled>儲存我的測試名片</button>
+</form>
+<h3>測試名片列表</h3>
+<ul id="card-list"></ul>
+</section>
 </main><script src="./main.js" type="module"></script></body>
 </html>

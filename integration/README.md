@@ -1,5 +1,5 @@
 # V-Nexus 2.0：獨立 Firebase 接線驗收
-僅驗 Auth → Firestore 的最小垂直流程。現行 UI 預覽仍是純模擬；約定不把此 Draft PR 合併至 main，不覆蓋正式 Rules。
+驗 Auth → Firestore，及只使用 Staging 假資料的 VTuber 名片。現行 UI 預覽仍是純模擬；約定不把此 Draft PR 合併至 main，不覆蓋正式 Rules。
 ## 本機驗收
 從 repo 根目錄執行 `npm ci`。終端 A 執行
 `firebase emulators:start --only auth,firestore --project demo-vnexus --config integration/firebase.json`。
@@ -11,3 +11,6 @@
 3. 僅對新專案套用此路徑的規則。首次以測試 Google 帳號登入後，從 Staging Authentication 取得該測試帳號 UID；只在 **Staging** Firestore Console 建立 `integrationTesters/{uid}`，欄位任意或 `enabled: true`。測試記錄單帳號單文件，不允許列舉、跨人讀寫或自加白名單。第二個非白名單帳號須驗證操作被拒絕。
 4. Vercel 專用預覽設定 `VITE_VNEXUS_STAGING_PROJECT_ID`、`VITE_VNEXUS_STAGING_AUTH_DOMAIN`、`VITE_VNEXUS_STAGING_WEB_API_KEY`、`VITE_VNEXUS_STAGING_APP_ID`、`VITE_VNEXUS_STAGING_ORIGIN`，建置 `npx vite build --config integration/vite.config.mjs --mode staging`，輸出 `dist-integration`。不使用服務帳號 JSON、不把金鑰或測試帳號憑證提交到 GitHub。
 5. 驗收真實 Google 登入、允許名單與拒絕名單、伺服器讀回。之後再逐條接名片、佈告欄與私訊，未遷移的功能維持模擬。禁止用 production 資料或規則來讓測試通過。
+
+## VTuber 測試名片
+只開放白名單測試帳號讀取及查詢，查詢每次最多 20 筆。測試帳號只能建立或編輯自己 UID 的文件，表單支援測試暱稱、創作類型、簡介。不含頭像上傳、正式會員資料、名片認證或管理功能。既有 `integrationChecks` 煙霧測試不變。
