@@ -46,5 +46,23 @@
 <h3>目前發布中（最多 15 筆）</h3><ul id="bulletin-list"></ul>
 <h3>我的貼文（含下架，最多 15 筆）</h3><ul id="bulletin-mine"></ul>
 </section>
+<section id="dm" hidden aria-labelledby="dm-heading">
+<h2 id="dm-heading">Staging 測試私訊</h2>
+<p>只有對話的兩位測試成員能讀寫。請勿輸入真實聯絡資訊。收件人須有測試名片。</p>
+<p id="dm-status" role="status" aria-live="polite"></p>
+<label for="dm-peer">測試收件人</label>
+<select id="dm-peer" disabled></select>
+<div class="actions"><button id="dm-start" type="button" disabled>開啟一對一對話</button>
+<button id="dm-refresh" type="button" disabled>重新讀取私訊</button></div>
+<ul id="dm-threads" aria-label="我的測試對話"></ul>
+<div id="dm-conversation" hidden>
+<h3 id="dm-thread-title"></h3>
+<ul id="dm-messages" aria-label="最近 30 則測試訊息"></ul>
+<form id="dm-form"><label for="dm-text">測試訊息</label>
+<textarea id="dm-text" maxlength="500" required rows="3" placeholder="例：這是 Staging 的測試訊息。"></textarea>
+<button id="dm-send" type="submit" disabled>送出測試訊息</button>
+</form>
+</div>
+</section>
 </main><script src="./main.js" type="module"></script></body>
 </html>
