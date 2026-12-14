@@ -28,6 +28,7 @@ with sync_playwright() as pw:
         expect(search).to_have_value("測試兔")
         open_card.click()
         expect(drawer).to_be_visible()
+        page.wait_for_function("history.state?.vnFullBetaCard === true")
         page.go_back()
         expect(drawer).not_to_be_visible()
         expect(search).to_have_value("測試兔")
