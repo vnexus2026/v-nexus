@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function qualified(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/integrationTesters/$(uid));
+    }
+    function validCheck() {
+      return request.resource.data.keys().hasAll(['nonce', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['nonce', 'updatedAt'])
+        && request.resource.data.nonce is string
+        && request.resource.data.nonce.matches('^[0-9a-f-]{36}$')
+        && request.resource.data.updatedAt == request.time;
+    }
+    match /integrationChecks/{uid} {
+      allow get: if qualified(uid);
+      allow create, update: if qualified(uid) && validCheck();
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
