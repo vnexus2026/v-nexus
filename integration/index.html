@@ -32,18 +32,33 @@
 <div id="partner-root" class="partner-directory"></div>
 </section>
 <section id="bulletin" hidden aria-labelledby="bulletin-heading">
-<h2 id="bulletin-heading">Staging 測試佈告欄</h2>
+<div class="board-heading">
+<div><p class="eyebrow">BULLETIN BOARD / STAGING</p><h2 id="bulletin-heading">新版佈告欄</h2>
+<p>貼文只存入獨立測試資料庫。請勿填入真實聯絡資訊。</p></div>
+<button id="bulletin-compose" type="button" aria-controls="bulletin-form" aria-expanded="false" disabled>新增測試貼文</button>
+</div>
 <p id="bulletin-status" role="status" aria-live="polite"></p>
-<form id="bulletin-form">
+<form id="bulletin-form" hidden aria-labelledby="bulletin-form-heading">
+<h3 id="bulletin-form-heading">新增測試貼文</h3>
 <label for="bulletin-title">貼文標題</label>
 <input id="bulletin-title" maxlength="70" required placeholder="例：測試揪團">
 <label for="bulletin-body">貼文內容</label>
 <textarea id="bulletin-body" maxlength="600" rows="4" required placeholder="只使用虛構內容。"></textarea>
 <div class="actions"><button id="bulletin-save" type="submit" disabled>發布測試貼文</button><button id="bulletin-cancel" type="button" hidden>取消編輯</button></div>
 </form>
+<div class="board-toolbar">
+<div class="actions" role="group" aria-label="貼文檢視">
+<button id="bulletin-public-tab" type="button" aria-controls="bulletin-public-panel" aria-pressed="true">發布中</button>
+<button id="bulletin-mine-tab" type="button" aria-controls="bulletin-mine-panel" aria-pressed="false">我的貼文</button>
+</div>
 <button id="bulletin-refresh" type="button">更新佈告欄</button>
-<h3>目前發布中（最多 15 筆）</h3><ul id="bulletin-list"></ul>
-<h3>我的貼文（含下架，最多 15 筆）</h3><ul id="bulletin-mine"></ul>
+</div>
+<label class="board-search" for="bulletin-search">搜尋這一頁的貼文
+<input id="bulletin-search" type="search" placeholder="輸入標題或內容" maxlength="70">
+</label>
+<p id="bulletin-count" role="status"></p>
+<div id="bulletin-public-panel"><h3>目前發布中（最多讀取 15 筆）</h3><ul id="bulletin-list"></ul></div>
+<div id="bulletin-mine-panel" hidden><h3>我的貼文（含下架，最多讀取 15 筆）</h3><ul id="bulletin-mine"></ul></div>
 </section>
 <section id="dm" hidden aria-labelledby="dm-heading">
 <h2 id="dm-heading">Staging 測試私訊</h2>

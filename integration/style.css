@@ -38,3 +38,18 @@
 .partner-directory .partner-detail{padding:1.25rem}
 .partner-detail p{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:620px){.partner-directory .nx-wall{grid-template-columns:minmax(0,1fr)}}
+
+#bulletin .board-heading,#bulletin .board-toolbar,#bulletin .board-post-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+#bulletin .board-heading h2,#bulletin .board-post-head h4{margin:.15rem 0;overflow-wrap:anywhere}
+#bulletin .board-heading h2{font-size:clamp(1.4rem,4vw,1.9rem)}
+#bulletin .board-heading p{margin:.15rem 0 .5rem}
+#bulletin .board-toolbar button[aria-pressed=false]{background:#202f4a;color:#e7efff}
+#bulletin .board-toolbar button[aria-pressed=true],#bulletin-compose{background:#85e5ca;color:#102b24}
+#bulletin .board-search{display:grid;gap:.35rem;margin:1rem 0 .35rem}
+#bulletin-search{width:100%;min-height:44px;padding:.6rem .75rem;border:1px solid #637499;border-radius:.4rem;color:#e7efff;background:#111a2c;font:inherit}
+#bulletin #bulletin-count{color:#aac8e8}
+#bulletin .board-post{border-left:3px solid #85e5ca;padding:.85rem 1rem}
+#bulletin .board-post-head .bulletin-badge{margin:0;padding:0 .5rem;border-radius:.25rem;background:#263955}
+#bulletin .board-post .actions{margin-top:.65rem}
+#bulletin-form{padding:1rem;background:#111a2c;border:1px solid #425276;border-radius:.5rem}
+#bulletin-form h3{margin:0}
