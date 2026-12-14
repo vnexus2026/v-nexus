@@ -4568,10 +4568,21 @@ function App() {
         return hash === "profile" ? "grid" : hash || "home";
     };
     const [currentView, setCurrentView] = useState(getInitialView());
-    const [peek,setPeek] = useState(null);
+    const [peek,setPeek] = useState(() =>
+        window.location.hash === "#grid" && window.history.state?.vnPartnerPreview
+            ? { id: window.history.state.vnPartnerPreview } : null);
+    const partnerReturnScroll = useRef(null);
+    useEffect(() => {
+        const onPop = () => {
+            const id = window.location.hash === "#grid" && window.history.state?.vnPartnerPreview;
+            setPeek(id ? { id } : null);
+        };
+        window.addEventListener("popstate", onPop);
+        return () => window.removeEventListener("popstate", onPop);
+    }, []);
     const [gameTab,setGameTab] = useState(0);
     const [timeTab,setTimeTab] = useState(0);
-    useEffect(()=>{setPeek(null);if(currentView!=="bulletin")setIsBulletinFormOpen(false)},[currentView]);
+    useEffect(()=>{if(currentView!=="grid")setPeek(null);if(currentView!=="bulletin")setIsBulletinFormOpen(false)},[currentView]);
     const [previousView, setPreviousView] = useState("grid");
     const [selectedVTuber, setSelectedVTuber] = useState(null);
     useEffect(() => {
@@ -5350,7 +5361,7 @@ function App() {
             setCommissionViewResetKey((key) => key + 1);
         }
     };
-    const navigate = (view, preserveScroll = false) => {
+    const navigate = (view, preserveScroll = false, replacePartnerPreview = false) => {
         const cleanView = view.replace("#", "");
         const isProfileRoute = cleanView.startsWith("profile/");
         const targetView = isProfileRoute ? "profile" : (cleanView === "profile" ? "grid" : cleanView || "home");
@@ -5370,7 +5381,11 @@ function App() {
             setCurrentView(targetView);
         }
         if (window.location.hash !== "#" + view) {
-            window.history.pushState(null, null, "#" + view);
+            if (replacePartnerPreview) {
+                window.history.replaceState({ vnPartnerProfile: true }, "", "#" + view);
+            } else {
+                window.history.pushState(null, "", "#" + view);
+            }
         }
         setIsMobileMenuOpen(false);
         window.vnexusRecheckMobileCss?.(40);
@@ -5415,9 +5430,9 @@ function App() {
             else {
                 setProfileIdFromHash(null);
                 setCurrentView(hash === "profile" ? "grid" : hash || "home");
-                if (!hash.startsWith("profile/")) {
-                    setTimeout(() => window.scrollTo(0, 0), 0);
-                }
+                const scrollY = hash === "grid" ? partnerReturnScroll.current : null;
+                partnerReturnScroll.current = null;
+                setTimeout(() => window.scrollTo(0, scrollY ?? 0), 0);
             }
             window.vnexusRecheckMobileCss?.(60);
         };
@@ -7927,7 +7942,26 @@ function App() {
     const contextValue = useMemo(() => {
         return { user, isVerifiedUser, isAdmin, showToast, realVtubers, onlineUsers };
     }, [user, isVerifiedUser, isAdmin, showToast, realVtubers, onlineUsers]);
-    const viewCard = v=>{if(v?.id && isVisible(v,user)) {markStatusStoryViewed(v);setPeek(v)}};
+    const viewCard = v => {
+        if (!v?.id || !isVisible(v,user)) return;
+        markStatusStoryViewed(v);
+        if (currentView === "grid" && window.location.hash === "#grid") {
+            window.history[window.history.state?.vnPartnerPreview ? "replaceState" : "pushState"](
+                { vnPartnerPreview: v.id }, "", "#grid");
+        }
+        setPeek(v);
+    };
+    const closeCard = () => {
+        setPeek(null);
+        if (currentView === "grid" && window.history.state?.vnPartnerPreview) window.history.back();
+    };
+    const openFullCard = v => {
+        const fromPartners = currentView === "grid" && Boolean(window.history.state?.vnPartnerPreview);
+        if (fromPartners) partnerReturnScroll.current = window.scrollY;
+        setPeek(null);
+        setSelectedVTuber(v);
+        navigate("profile/"+v.id, false, fromPartners);
+    };
     const startSquad = () => {
         if (currentView !== "bulletin") goToBulletin();
         setNewBulletin(newRoom());
@@ -8004,7 +8038,7 @@ function App() {
                 present && React.createElement(CardDrawer,{v:present,user,schedule:formatSchedule(present),online:onlineUsers.has(present.id),
                     history:[...displayBulletins.filter(b=>b.userId===present.id), ...displayCollabs.filter(c=>c.userId===present.id)]
                         .sort((a,b)=>b.createdAt-a.createdAt).slice(0,5),
-                    close:()=>setPeek(null),open:v=>{setSelectedVTuber(v);navigate('profile/'+v.id)},
+                    close:closeCard,open:openFullCard,
                     invite:handleOpenCollabModal,chat:v=>{if(!isVerifiedUser)return showToast('通過名片認證後才能私訊');setChatTarget(v)}}),
                 currentView === "home" && (React.createElement(HomePage, { navigate: navigate,
                     onCreateBulletin:startSquad,onOpenRules:()=>setIsRulesModalOpen(true),onOpenUpdates:()=>setIsUpdatesModalOpen(true),
@@ -8127,6 +8161,11 @@ function App() {
                 currentView === "profile" && selectedVTuber && (React.createElement("div", { className: "bg-transparent text-slate-200 font-sans p-3 sm:p-5 min-h-screen w-full" },
                     React.createElement("div", { className: "max-w-4xl mx-auto animate-fade-in-up" },
                         React.createElement("button", { onClick: () => {
+                                if (window.history.state?.vnPartnerProfile) {
+                                    partnerReturnScroll.current ??= gridScrollY.current;
+                                    window.history.back();
+                                    return;
+                                }
                                 if (viewParticipantsCollab || openBulletinModalId) {
                                     navigate(previousView || "home", true);
                                 }
@@ -8144,7 +8183,7 @@ function App() {
                                             : previousView === "inbox" ? "返回我的信箱"
                                                 : previousView === "home" ? "返回首頁"
                                                     : previousView === "match" ? "返回配對"
-                                                        : "返回探索")),
+                                                        : "返回尋找夥伴")),
                         React.createElement("div", { className: "bg-[#181B25] rounded-2xl overflow-hidden border border-[#2A2F3D] shadow-sm relative z-10" },
                             React.createElement("div", { className: "h-36 sm:h-52 relative group bg-[#11131C]" },
                                 React.createElement(LazyImage, { src: sanitizeUrl(selectedVTuber.banner), containerCls: "absolute inset-0 w-full h-full opacity-70" }),

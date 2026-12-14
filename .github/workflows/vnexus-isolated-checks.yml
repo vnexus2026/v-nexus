@@ -1,7 +1,10 @@
 name: V-Nexus isolated checks
 on:
   push:
-    branches: [dot/v2-staging-ci]
+    branches: [dot/v2-staging-ci, dot/v2-beta-candidate]
+  pull_request:
+    branches: [dot/v2-staging-dm, dot/v2-staging-ci]
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
 concurrency:
@@ -30,6 +33,8 @@ jobs:
           "$RUNNER_TEMP/vn-browser/bin/python" -m pip install 'playwright==1.52.0'
           "$RUNNER_TEMP/vn-browser/bin/python" -m playwright install --with-deps chromium
           echo "$RUNNER_TEMP/vn-browser/bin" >> "$GITHUB_PATH"
+      - name: Verify directory card return (desktop and mobile widths)
+        run: bash checks/ci-partner-return.sh
       - name: Verify Firestore rules and staging feature flows locally
         run: |
           java -version
