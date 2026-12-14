@@ -113,5 +113,5 @@ function PartnerDirectory({ rows, uid }) {
 }
 export function mountPartnerDirectory(node) {
   const root = createRoot(node);
-  return (rows, uid) => root.render(<PartnerDirectory key={uid || 'signed-out'} rows={rows} uid={uid}/>);
+  return (rows, uid) => root.render(uid ? <PartnerDirectory key={uid} rows={rows} uid={uid}/> : null);
 }
