@@ -26,6 +26,35 @@ service cloud.firestore {
       allow list: if request.auth != null && qualified(request.auth.uid) && request.query.limit <= 20;
       allow create, update: if qualified(uid) && allowedCardData();
     }
+    function activeTester() {
+      return request.auth != null && qualified(request.auth.uid);
+    }
+    function visibleBulletin() {
+      return activeTester() && (resource.data.state == 'published'
+        || resource.data.authorUid == request.auth.uid);
+    }
+    function validBulletin() {
+      let p = request.resource.data;
+      return p.keys().hasAll(['authorUid', 'title', 'body', 'state', 'createdAt', 'updatedAt'])
+        && p.keys().hasOnly(['authorUid', 'title', 'body', 'state', 'createdAt', 'updatedAt'])
+        && p.authorUid == request.auth.uid
+        && p.title is string && p.title.size() >= 1 && p.title.size() <= 70
+        && p.body is string && p.body.size() >= 1 && p.body.size() <= 600
+        && p.state in ['published', 'archived']
+        && p.createdAt is timestamp && p.updatedAt == request.time;
+    }
+    match /stagingBulletins/{postId} {
+      allow get: if visibleBulletin();
+      allow list: if request.query.limit <= 20 && visibleBulletin();
+      allow create: if activeTester() && validBulletin()
+        && request.resource.data.state == 'published'
+        && request.resource.data.createdAt == request.time;
+      allow update: if activeTester() && resource.data.authorUid == request.auth.uid
+        && resource.data.state == 'published' && validBulletin()
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (request.resource.data.state == 'published'
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'updatedAt']));
+    }
     match /integrationChecks/{uid} {
       allow get: if qualified(uid);
       allow create, update: if qualified(uid) && validCheck();
