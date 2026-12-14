@@ -4,7 +4,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth,
   signInWithEmailAndPassword } from 'firebase/auth';
 import { addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer,
-  getDocsFromServer, getFirestore, limit, query, serverTimestamp, setDoc, terminate, updateDoc, where } from 'firebase/firestore';
+  getDocsFromServer, getFirestore, limit, orderBy, query, serverTimestamp, setDoc, terminate, updateDoc, where } from 'firebase/firestore';
 import { emulatorTarget } from './target.mjs';
 const contexts=[];
 const password='local-demo-only-2026';
@@ -34,9 +34,10 @@ try {
   // Seed the allowlist as the local emulator admin, never against a hosted project.
   const a=await createTester('member');
   const b=await createTester('other');
+  const c=await createTester('third-appointed');
   const outsider=await createTester('unlisted');
   const anon=pair('anonymous');
-  for(const who of [a,b]){
+  for(const who of [a,b,c]){
     const p='http://127.0.0.1:8080/v1/projects/demo-vnexus/databases/(default)/documents/integrationTesters/'+encodeURIComponent(who.uid);
     const r=await fetch(p,{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':'Bearer owner'},body:JSON.stringify({fields:{enabled:{booleanValue:true}}})});
     if(!r.ok) throw new Error('Local allowlist seeding failed: HTTP '+r.status);
@@ -102,6 +103,45 @@ try {
   await denied(()=>updateDoc(post,{state:'published',updatedAt:serverTimestamp()}));
   await denied(()=>deleteDoc(post));
   console.log('PASS: create/edit/archive, peer list filters, and twelve expected bulletin denials.');
+  const threadsCol='stagingThreads';
+  const ids=[a.uid,b.uid].sort();
+  const threadId=ids.join(':');
+  const thread=(ctx,id=threadId)=>doc(ctx.db,threadsCol,id);
+  const messageSet=(ctx,id=threadId)=>collection(thread(ctx,id),'messages');
+  const message=(ctx,id)=>doc(messageSet(ctx),id);
+  const threadData=(p)=>({participantIds:p,createdAt:serverTimestamp()});
+  const msg=(senderUid,text)=>({senderUid,text,createdAt:serverTimestamp()});
+  const queryThreads=(ctx)=>query(collection(ctx.db,threadsCol),where('participantIds','array-contains',ctx.uid),limit(20));
+  const queryMessages=(ctx)=>query(messageSet(ctx),orderBy('createdAt','desc'),limit(30));
+  await setDoc(thread(a),threadData(ids));
+  assert.deepEqual((await getDocFromServer(thread(b))).get('participantIds'),ids);
+  assert.equal((await getDocsFromServer(queryThreads(b))).size,1);
+  assert.equal((await getDocsFromServer(queryThreads(c))).size,0);
+  const fromA=await addDoc(messageSet(a),msg(a.uid,'測試 A → B'));
+  const fromB=await addDoc(messageSet(b),msg(b.uid,'測試 B → A'));
+  assert.equal((await getDocFromServer(message(b,fromA.id))).get('text'),'測試 A → B');
+  assert.equal((await getDocFromServer(message(a,fromB.id))).get('text'),'測試 B → A');
+  assert.equal((await getDocsFromServer(queryMessages(b))).size,2);
+  await denied(()=>getDocFromServer(thread(c)));
+  await denied(()=>getDocFromServer(message(c,fromA.id)));
+  await denied(()=>getDocsFromServer(queryMessages(c)));
+  await denied(()=>getDocFromServer(message(anon,fromA.id)));
+  await denied(()=>addDoc(messageSet(c),msg(c.uid,'第三人不可送出')));
+  await denied(()=>addDoc(messageSet(b),msg(a.uid,'成員也不能冒名')));
+  await denied(()=>setDoc(thread(c,[c.uid,a.uid].sort().join(':')),threadData(ids)));
+  await denied(()=>updateDoc(thread(a),{participantIds:[a.uid,c.uid].sort()}));
+  await denied(()=>addDoc(messageSet(a),{...msg(a.uid,'額外不受支援欄位'),attachment:'no'}));
+  await denied(()=>addDoc(messageSet(a),msg(a.uid,'x'.repeat(501))));
+  await denied(()=>deleteDoc(message(a,fromA.id)));
+  await denied(()=>updateDoc(message(a,fromA.id),{text:'事後不可改寫'}));
+  await denied(()=>getDocsFromServer(query(collection(b.db,threadsCol),limit(20))));
+  await denied(()=>getDocsFromServer(query(messageSet(b),limit(31))));
+  await denied(()=>getDocsFromServer(queryThreads(outsider)));
+  const blockedPair=[a.uid,outsider.uid].sort();
+  await denied(()=>setDoc(thread(a,blockedPair.join(':')),threadData(blockedPair)));
+  console.log('PASS: A and B exchanged messages; enrolled C saw no thread; sixteen expected DM denials.');
+
+
 
 } finally {
   await Promise.all(contexts.map(async({app,db})=>{await terminate(db);await deleteApp(app);}));

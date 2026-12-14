@@ -18,3 +18,10 @@
 #bulletin li p{margin:.4rem 0;white-space:pre-wrap}
 .bulletin-badge{color:#b0cbff;margin-left:.6rem}
 [hidden]{display:none!important}
+
+#dm{border-top:1px solid #425276;margin-top:1.25rem;padding-top:.6rem}
+#dm-status{color:#bfdbff;min-height:1.6em}
+#dm :is(textarea,select){display:block;width:100%;margin:.55rem 0;padding:.7rem;border:1px solid #637499;border-radius:.4rem;color:#e7efff;background:#111a2c;font:inherit}
+#dm ul{list-style:none;padding:0;display:grid;gap:.65rem}
+#dm-messages li{background:#111a2c;border:1px solid #425276;border-radius:.5rem;padding:.75rem;overflow-wrap:anywhere}
+#dm-messages p{margin:.35rem 0 0;white-space:pre-wrap}

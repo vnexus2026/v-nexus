@@ -42,10 +42,18 @@ with sync_playwright() as pw:
             expect(p.locator("#bulletin-status")).to_contain_text("已下架")
             expect(p.locator("#bulletin-list")).not_to_contain_text(heading)
             expect(p.locator("#bulletin-mine")).to_contain_text("已下架")
+            p.get_by_label("測試收件人").select_option(label="測試兔")
+            p.get_by_role("button",name="開啟一對一對話",exact=True).click()
+            expect(p.get_by_role("heading",name="與 測試兔 的測試私訊")).to_be_visible()
+            p.get_by_label("測試訊息",exact=True).fill(f"私訊測試 {width}")
+            p.get_by_role("button",name="送出測試訊息",exact=True).click()
+            expect(p.locator("#dm-status")).to_contain_text("已送出")
+            expect(p.locator("#dm-messages")).to_contain_text(f"私訊測試 {width}")
+
 
             p.get_by_role("button",name="登出").click()
             expect(p.locator("#status")).to_contain_text("尚未登入")
             p.close()
-            print(f"PASS {width}px: sign-in, server readback, card save and reload, bulletin create/edit/archive, sign-out.")
+            print(f"PASS {width}px: sign-in, server readback, card save and reload, bulletin create/edit/archive, DM send/readback, sign-out.")
     finally:
         b.close()
