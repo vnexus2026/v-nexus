@@ -7,6 +7,7 @@
       "dot/v2-staging-bulletin": false,
       "dot/v2-staging-dm": false,
       "dot/v2-staging-ci": false,
+      "dot/v2-native-integration": false,
       "dot/v2-beta-candidate": false
     }
   }

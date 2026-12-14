@@ -29,7 +29,11 @@ async function createTester(name) {
   return {...ctx,uid:user.uid};
 }
 const ref=(ctx,uid)=>doc(ctx.db,'integrationChecks',uid);
-const denied=(op)=>assert.rejects(op, {code:'permission-denied'});
+let denialCount=0;
+async function denied(op) {
+  await assert.rejects(op, {code:'permission-denied'});
+  denialCount++;
+}
 try {
   // Seed the allowlist as the local emulator admin, never against a hosted project.
   const a=await createTester('member');
@@ -37,9 +41,11 @@ try {
   const c=await createTester('third-appointed');
   const outsider=await createTester('unlisted');
   const anon=pair('anonymous');
-  for(const who of [a,b,c]){
+  const newcomer=await createTester('newcomer');
+  const disabled=await createTester('disabled');
+  for(const who of [a,b,c,newcomer,disabled]){
     const p='http://127.0.0.1:8080/v1/projects/demo-vnexus/databases/(default)/documents/integrationTesters/'+encodeURIComponent(who.uid);
-    const r=await fetch(p,{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':'Bearer owner'},body:JSON.stringify({fields:{enabled:{booleanValue:true}}})});
+    const r=await fetch(p,{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':'Bearer owner'},body:JSON.stringify({fields:{enabled:{booleanValue:who!==disabled}}})});
     if(!r.ok) throw new Error('Local allowlist seeding failed: HTTP '+r.status);
   }
   const val=()=>({nonce:randomUUID(),updatedAt:serverTimestamp()});
@@ -141,8 +147,81 @@ try {
   await denied(()=>setDoc(thread(a,blockedPair.join(':')),threadData(blockedPair)));
   console.log('PASS: A and B exchanged messages; enrolled C saw no thread; sixteen expected DM denials.');
 
+  await denied(()=>getDocFromServer(card(disabled,a.uid)));
+  const disabledPair=[a.uid,disabled.uid].sort();
+  await denied(()=>setDoc(thread(a,disabledPair.join(':')),threadData(disabledPair)));
+  // Only the emulator owner can seed the review role.
+  const grant='http://127.0.0.1:8080/v1/projects/demo-vnexus/databases/(default)/documents/stagingReviewers/'+c.uid;
+  const role=await fetch(grant,{method:'PATCH',headers:{'Content-Type':'application/json','Authorization':'Bearer owner'},
+    body:JSON.stringify({fields:{enabled:{booleanValue:true}}})});
+  assert.equal(role.ok,true);
+  const review=(ctx,id=a.uid)=>doc(ctx.db,'stagingReviews',id);
+  const version=async()=> (await getDocFromServer(card(a,a.uid))).get('updatedAt');
+  const decision=(state,cardUpdatedAt)=>({state,cardUpdatedAt,updatedAt:serverTimestamp()});
+  const v1=await version();
+  await denied(()=>setDoc(doc(a.db,'stagingReviewers',a.uid),{enabled:true}));
+  await denied(()=>setDoc(review(a),decision('approved',v1)));
+  await setDoc(review(a),decision('pending',v1));
+  await denied(()=>getDocFromServer(review(b)));
+  await denied(()=>setDoc(review(b),decision('approved',v1)));
+  await denied(()=>setDoc(review(a),decision('approved',v1)));
+  await setDoc(card(a,a.uid),{...cardData('測試星貓'),specialty:'繪圖',schedule:'皆可',platform:'Twitch'});
+  await denied(()=>setDoc(review(c),decision('approved',v1)));
+  const v2=await version();
+  await setDoc(review(a),decision('pending',v2));
+  await setDoc(review(c),decision('rejected',v2));
+  await setDoc(review(a),decision('pending',v2));
+  await setDoc(review(c),decision('approved',v2));
+  assert.equal((await getDocFromServer(review(b))).get('state'),'approved');
+  await denied(()=>setDoc(card(a,a.uid),{...cardData('無效類型'),specialty:'系統'}));
+  await setDoc(card(a,a.uid),cardData('測試星貓改名'));
+  assert.ok(!v2.isEqual(await version()));
+  console.log('PASS: reviewer grants, private submissions, stale reviews, rejection and resubmission.');
 
+  const story=ctx=>doc(ctx.db,'stagingStories',a.uid);
+  const textData=text=>({text,updatedAt:serverTimestamp()});
+  await setDoc(story(a),textData('短文'));
+  assert.equal((await getDocFromServer(story(b))).get('text'),'短文');
+  await denied(()=>setDoc(story(b),textData('不可代發')));
+  await denied(()=>setDoc(story(a),textData('x'.repeat(201))));
+  await denied(()=>getDocFromServer(story(outsider)));
+  await denied(()=>deleteDoc(story(b)));
+  await deleteDoc(story(a));
+  const inbox=ctx=>doc(ctx.db,'stagingInbox',a.uid);
+  await setDoc(inbox(a),{readAt:serverTimestamp()});
+  await denied(()=>setDoc(inbox(b),{readAt:serverTimestamp()}));
+  await denied(()=>getDocFromServer(inbox(b)));
+  await denied(()=>setDoc(inbox(a),{readAt:new Date(0)}));
+  console.log('PASS: story ownership, length limit and private read markers.');
 
+  await setDoc(card(c,c.uid),cardData('測試鹿'));
+  for (const [group,fields] of [
+    ['stagingBulletins',{kind:'派對合作',seats:2,startsAt:null}],
+    ['stagingCommissions',{kind:'剪輯',budget:'依報價'}],
+  ]) {
+    const create=data=>addDoc(collection(a.db,group),{...postData(a.uid),...fields,...data});
+    await denied(()=>create({applicants:[b.uid]}));
+    await denied(()=>create({kind:'無效'}));
+    const item=await create({});
+    const itemFor=ctx=>doc(ctx.db,group,item.id);
+    const respond=(ctx,applicants)=>updateDoc(itemFor(ctx),{applicants,respondedAt:serverTimestamp()});
+    await denied(()=>respond(b,[c.uid]));
+    await denied(()=>respond(a,[a.uid]));
+    await respond(b,[b.uid]);
+    await denied(()=>respond(b,[b.uid,b.uid]));
+    await denied(()=>respond(c,[]));
+    await denied(()=>respond(a,[]));
+    await denied(()=>updateDoc(itemFor(b),{title:'非作者不可編輯',updatedAt:serverTimestamp()}));
+    if (group==='stagingBulletins') await denied(()=>respond(c,[b.uid,c.uid]));
+    await respond(b,[]);
+    await updateDoc(item,{title:'作者更新',updatedAt:serverTimestamp()});
+    await updateDoc(item,{state:'archived',updatedAt:serverTimestamp()});
+    await denied(()=>respond(b,[b.uid]));
+    await denied(()=>getDocFromServer(itemFor(b)));
+    await denied(()=>getDocFromServer(itemFor(outsider)));
+    console.log('PASS: '+group+' owner lifecycle and self-only responses.');
+  }
+  console.log('PASS: '+denialCount+' expected permission denials, including disabled accounts.');
 } finally {
   await Promise.all(contexts.map(async({app,db})=>{await terminate(db);await deleteApp(app);}));
 }

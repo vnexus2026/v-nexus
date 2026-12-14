@@ -1,9 +1,9 @@
 name: V-Nexus isolated checks
 on:
   push:
-    branches: [dot/v2-staging-ci, dot/v2-beta-candidate]
+    branches: [dot/v2-staging-ci, dot/v2-beta-candidate, dot/v2-native-integration]
   pull_request:
-    branches: [dot/v2-staging-dm, dot/v2-staging-ci]
+    branches: [dot/v2-staging-dm, dot/v2-staging-ci, dot/v2-beta-candidate]
     types: [opened, synchronize, reopened]
 permissions:
   contents: read
@@ -27,6 +27,7 @@ jobs:
         run: |
           npm run build:demo
           node --test integration/target.test.mjs
+          node checks/native-build.mjs
       - name: Install Chromium for local browser tests
         run: |
           python3 -m venv "$RUNNER_TEMP/vn-browser"
@@ -47,7 +48,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           bash scripts/build-full-beta.sh emulator
           npm exec --yes --package=firebase-tools@15.39.0 -- firebase emulators:exec --only auth,firestore --project demo-vnexus --config integration/firebase.json 'bash scripts/check-full-beta.sh'
-      - name: Compare native Beta layout and read staging cards
+      - name: Verify native Beta layout, account isolation and multi-user flows
         run: |
           export JAVA_HOME="${JAVA_HOME_21_X64:?Hosted runner is missing JDK 21}"
           export PATH="$JAVA_HOME/bin:$PATH"

@@ -43,14 +43,14 @@ function Heading({Icon,title,link,action,other}){
  return <div className="nx-head"><h2><Icon/>{title}</h2>{other}<button className="nx-link" onClick={action}>{link}<ArrowRight size={15}/></button></div>
 }
 export function HeroHome({profiles,partners,creators,navigate,open,onCreateBulletin,formatSchedule,stories,compose,
- teams,renderTeam,onlineCount,requests,events,stats,user,feedback,updates,rules,unread,progress,seen,shuffle,viewApplicants}) {
+ teams,renderTeam,onlineCount,requests,events,stats,user,feedback,updates,rules,unread,progress,seen,shuffle,viewApplicants,beta=false}) {
  const {saved,toggle}=useFavorites();
  const [batch,setBatch]=useState(0);
  const team=teams.find(t=>seatsOf(t)===4 && t.applicants?.length<3) || teams.find(t=>seatsOf(t)===4) || teams[0];
  const count=team?1+(team.applicants?.length||0):0;
  const visible=partners.length?[...partners,...partners].slice((batch*4)%partners.length,(batch*4)%partners.length+Math.min(4,partners.length)):[];
  return <>
-  <LobbyHero {...{team,count,onlineCount,profiles,viewApplicants,open,onCreateBulletin,navigate}}/>
+  <LobbyHero beta={beta} {...{team,count,onlineCount,profiles,viewApplicants,open,onCreateBulletin,navigate}}/>
   <Radar {...{profiles,stories,open,compose,navigate,seen}}/>
   <div className="nx-wide nx-lobby">
    <section className="nx-queue"><Heading Icon={Layers} title="組隊列隊" link="全部揪團" action={()=>navigate('bulletin')}/>
@@ -88,10 +88,10 @@ export function HeroHome({profiles,partners,creators,navigate,open,onCreateBulle
     </section>
    </div>
    <div className="nx-quick">
-    <button onClick={()=>navigate('dashboard')}><IdCard/>{user?'名片完成度 '+progress.percent+'%':'立即建立名片'}</button>
-    <button onClick={updates}><Bell/>最新消息{unread?' •':''}</button>
-    <button onClick={rules}><ShieldCheck/>聯動規範</button>
-    <button onClick={feedback}><MessageSquareText/>功能回饋及問題回報</button>
+    <button onClick={()=>navigate('dashboard')}><IdCard/>{user?.hasCard===false?'立即建立名片':user?'名片完成度 '+progress.percent+'%':'立即建立名片'}</button>
+    <button onClick={updates}><Bell/>{beta?'站內通知':'最新消息'}{unread?' •':''}</button>
+    <button onClick={rules}><ShieldCheck/>{beta?'聯動小技巧':'聯動規範'}</button>
+    <button onClick={feedback}><MessageSquareText/>{beta?'一對一私訊':'功能回饋及問題回報'}</button>
    </div>
    <div className="nx-stats">{stats.map(([k,n])=><span key={k}>{k} <b className="nx-num">{n??'–'}</b></span>)}</div>
   </div>

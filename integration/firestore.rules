@@ -1,9 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function enrolled(uid) {
+      return exists(/databases/$(database)/documents/integrationTesters/$(uid))
+        && get(/databases/$(database)/documents/integrationTesters/$(uid)).data.get('enabled',true) == true;
+    }
     function qualified(uid) {
-      return request.auth != null && request.auth.uid == uid
-        && exists(/databases/$(database)/documents/integrationTesters/$(uid));
+      return request.auth != null && request.auth.uid == uid && enrolled(uid);
     }
     function validCheck() {
       return request.resource.data.keys().hasAll(['nonce', 'updatedAt'])
@@ -15,7 +18,10 @@ service cloud.firestore {
     function allowedCardData() {
       let card = request.resource.data;
       return card.keys().hasAll(['displayName', 'category', 'bio', 'updatedAt'])
-        && card.keys().hasOnly(['displayName', 'category', 'bio', 'updatedAt'])
+        && card.keys().hasOnly(['displayName', 'category', 'bio', 'updatedAt', 'specialty', 'schedule', 'platform'])
+        && card.get('specialty','') in ['', '繪圖', '建模', '剪輯', '音樂', '其他']
+        && card.get('schedule','') in ['', '上午', '下午', '晚間', '深夜', '皆可']
+        && card.get('platform','') in ['', 'YouTube', 'Twitch', '其他']
         && card.displayName is string && card.displayName.size() >= 1 && card.displayName.size() <= 40
         && card.category in ['遊戲', '聊天', '音樂', '創作', '其他']
         && card.bio is string && card.bio.size() <= 200
@@ -29,35 +35,113 @@ service cloud.firestore {
     function activeTester() {
       return request.auth != null && qualified(request.auth.uid);
     }
-    function visibleBulletin() {
+    // Same lifecycle for squads and commissions. Old plain-text bulletins stay readable.
+    function visiblePost() {
       return activeTester() && (resource.data.state == 'published'
         || resource.data.authorUid == request.auth.uid);
     }
-    function validBulletin() {
+    function validPost(commission) {
       let p = request.resource.data;
-      return p.keys().hasAll(['authorUid', 'title', 'body', 'state', 'createdAt', 'updatedAt'])
-        && p.keys().hasOnly(['authorUid', 'title', 'body', 'state', 'createdAt', 'updatedAt'])
+      return p.keys().hasOnly(['authorUid', 'title', 'body', 'state', 'createdAt', 'updatedAt',
+          'kind', 'seats', 'startsAt', 'budget', 'applicants', 'respondedAt'])
         && p.authorUid == request.auth.uid
         && p.title is string && p.title.size() >= 1 && p.title.size() <= 70
         && p.body is string && p.body.size() >= 1 && p.body.size() <= 600
         && p.state in ['published', 'archived']
-        && p.createdAt is timestamp && p.updatedAt == request.time;
+        && p.createdAt is timestamp && p.updatedAt == request.time
+        && (commission
+          ? p.kind in ['繪圖', '建模', '剪輯', '音樂', '其他'] && p.budget is string && p.budget.size() <= 40
+            && !p.keys().hasAny(['seats', 'startsAt'])
+          : !p.keys().hasAny(['budget']) && p.get('kind','揪團') in ['揪團','FPS 競技','派對合作','歌回接力','大型企劃']
+            && p.get('seats',4) is int && p.get('seats',4) >= 2 && p.get('seats',4) <= 20
+            && p.get('applicants',[]).size() < p.get('seats',4)
+            && (p.get('startsAt',null) == null || p.startsAt is timestamp));
+    }
+    function createPost(commission) {
+      return activeTester() && validPost(commission)
+        && request.resource.data.state == 'published'
+        && request.resource.data.createdAt == request.time
+        && !request.resource.data.keys().hasAny(['applicants','respondedAt']);
+    }
+    function editPost(commission) {
+      let p = request.resource.data;
+      let changed = p.diff(resource.data).affectedKeys();
+      return activeTester() && resource.data.authorUid == request.auth.uid
+        && resource.data.state == 'published' && validPost(commission)
+        && !changed.hasAny(['applicants','respondedAt','createdAt'])
+        && (p.state == 'published' || changed.hasOnly(['state', 'updatedAt']));
+    }
+    function respond(commission) {
+      let old = resource.data.get('applicants', []);
+      let p = request.resource.data;
+      let uid = request.auth.uid;
+      return activeTester() && resource.data.state == 'published' && resource.data.authorUid != uid
+        && p.diff(resource.data).affectedKeys().hasOnly(['applicants','respondedAt'])
+        && p.respondedAt == request.time && p.applicants is list
+        && ((uid in old && p.applicants == old.removeAll([uid]))
+          || (!(uid in old) && p.applicants == old.concat([uid])
+            && p.applicants.size() <= (commission ? 5 : resource.data.get('seats',4) - 1)
+            && exists(/databases/$(database)/documents/stagingVtuberCards/$(uid))));
     }
     match /stagingBulletins/{postId} {
-      allow get: if visibleBulletin();
-      allow list: if request.query.limit <= 20 && visibleBulletin();
-      allow create: if activeTester() && validBulletin()
-        && request.resource.data.state == 'published'
-        && request.resource.data.createdAt == request.time;
-      allow update: if activeTester() && resource.data.authorUid == request.auth.uid
-        && resource.data.state == 'published' && validBulletin()
-        && request.resource.data.createdAt == resource.data.createdAt
-        && (request.resource.data.state == 'published'
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'updatedAt']));
+      allow get: if visiblePost();
+      allow list: if request.query.limit <= 20 && visiblePost();
+      allow create: if createPost(false);
+      allow update: if editPost(false) || respond(false);
+    }
+    match /stagingCommissions/{postId} {
+      allow get: if visiblePost();
+      allow list: if request.query.limit <= 20 && visiblePost();
+      allow create: if createPost(true);
+      allow update: if editPost(true) || respond(true);
+    }
+    match /stagingStories/{uid} {
+      allow get: if activeTester();
+      allow list: if activeTester() && request.query.limit <= 20;
+      allow create, update: if qualified(uid)
+        && exists(/databases/$(database)/documents/stagingVtuberCards/$(uid))
+        && request.resource.data.keys().hasOnly(['text','updatedAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if qualified(uid);
+    }
+    // Reviewer grants are provisioned outside the client and never inferred from a profile.
+    function reviewer() {
+      return activeTester() && exists(/databases/$(database)/documents/stagingReviewers/$(request.auth.uid))
+        && get(/databases/$(database)/documents/stagingReviewers/$(request.auth.uid)).data.enabled == true;
+    }
+    match /stagingReviewers/{uid} {
+      allow get: if qualified(uid);
+    }
+    match /stagingReviews/{uid} {
+      function currentCard() {
+        return get(/databases/$(database)/documents/stagingVtuberCards/$(uid)).data.updatedAt;
+      }
+      function validReview() {
+        let r = request.resource.data;
+        return r.keys().hasOnly(['state','cardUpdatedAt','updatedAt'])
+          && r.updatedAt == request.time && r.cardUpdatedAt == currentCard();
+      }
+      allow get: if qualified(uid) || reviewer() || (activeTester() && resource.data.state == 'approved');
+      allow list: if activeTester() && request.query.limit <= 20
+        && (resource.data.state == 'approved' || reviewer());
+      allow create: if qualified(uid) && request.resource.data.state == 'pending' && validReview();
+      allow update: if activeTester() && validReview() && (
+        (qualified(uid) && request.resource.data.state == 'pending'
+          && (resource.data.state == 'rejected' || resource.data.cardUpdatedAt != currentCard()))
+        || (uid != request.auth.uid && reviewer() && resource.data.state == 'pending'
+          && resource.data.cardUpdatedAt == currentCard()
+          && request.resource.data.state in ['approved','rejected']));
+    }
+    match /stagingInbox/{uid} {
+      allow get: if qualified(uid);
+      allow create, update: if qualified(uid) && request.resource.data.keys().hasOnly(['readAt'])
+        && request.resource.data.readAt == request.time;
     }
     function approvedUid(uid) {
       return uid is string && uid.matches('^[A-Za-z0-9_-]{1,128}$')
-        && exists(/databases/$(database)/documents/integrationTesters/$(uid));
+        && enrolled(uid);
     }
     function ownThread(thread) {
       return activeTester() && request.auth.uid in thread.participantIds;

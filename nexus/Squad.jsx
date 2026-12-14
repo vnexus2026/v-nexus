@@ -86,7 +86,7 @@ export function SquadRow({b,home,action,open,applicants,author,applied,expanded,
   </div>}
  </article>
 }
-export function BoardHead({list,filter,update,create,events,ranking}){
+export function BoardHead({list,filter,update,create,events,ranking,ranked=false}){
  const kind=filter==='All'?null:filter;
  return <>
   <div className="sq-banner" style={{'--scene':`url("${scenes[kind]?.art||arena}")`}}>
@@ -100,7 +100,7 @@ export function BoardHead({list,filter,update,create,events,ranking}){
   </div>
   <div className="nx-wide sq-filters">
    <div className="nx-head"><h2>招募中 <span className="nx-num">{list.length}</span></h2>
-    <button className="nx-link" onClick={ranking}><Trophy size={17}/>揪團排行榜</button>
+    <button className="nx-link" onClick={ranking}><Trophy size={17}/>{ranked?'恢復時間排序':'揪團排行榜'}</button>
    </div>
    <div className="nx-tabs">
     <button aria-pressed={filter==='All'} onClick={()=>update('All')}>全部揪團</button>

@@ -65,7 +65,7 @@ export function CreatorCard({v,open,invite,schedule,self=false,preview=false,onl
    </div>
  </article>
 }
-export function PartnerHead({game,setGame,period,setPeriod,query,setQuery,sort,setSort,match,shuffle,tips,blocked,more,showMore,amount,clear,user,children}){
+export function PartnerHead({game,setGame,period,setPeriod,query,setQuery,sort,setSort,match,shuffle,tips,blocked,more,showMore,amount,clear,user,categories,children}){
  const tabs=(items,current,setter)=><div className="nx-tabs">{items.map((name,i)=><button key={name} aria-pressed={current===i} onClick={()=>setter(i)}>{name}</button>)}</div>;
  return <>
  <PageHeading en="PARTNER DIRECTORY" title="尋找夥伴">
@@ -73,27 +73,27 @@ export function PartnerHead({game,setGame,period,setPeriod,query,setQuery,sort,s
    <button className="nx-btn mint" onClick={match}><Dices/>隨機配對</button>
  </PageHeading>
  <div className="nx-searchline">
-  <label><Search size={20}/><input type="search" aria-label="搜尋夥伴" placeholder="搜尋名稱、編號、遊戲或標籤" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+  <label><Search size={20}/><input type="search" aria-label="搜尋夥伴" placeholder={categories?"搜尋名稱、編號、簡介或標籤":"搜尋名稱、編號、遊戲或標籤"} value={query} onChange={e=>setQuery(e.target.value)}/></label>
   <button className="nx-btn wire" aria-expanded={more} onClick={()=>showMore(!more)}><SlidersHorizontal/>進階篩選</button>
   <select value={sort} onChange={e=>setSort(e.target.value)} aria-label="名片排序">
-   {user&&<option value="compatibility">最契合夥伴</option>}<option value="newest">最近動態</option><option value="random">隨機排列</option><option value="likes">最多推薦</option><option value="subscribers">最多訂閱</option>
+   {categories?<><option value="newest">最近更新</option><option value="random">隨機排列</option><option value="name">依名稱</option></>:<>{user&&<option value="compatibility">最契合夥伴</option>}<option value="newest">最近動態</option><option value="random">隨機排列</option><option value="likes">最多推薦</option><option value="subscribers">最多訂閱</option></>}
   </select>
  </div>
- <div className="nx-gameline">{tabs(games,game,setGame)}{tabs(periods,period,setPeriod)}</div>
+ <div className="nx-gameline">{tabs(categories||games,game,setGame)}{tabs(periods,period,setPeriod)}</div>
  {more&&<aside className="nx-advanced">{children}</aside>}
  <div className="nx-resultline"><p><b>{amount}</b> 張名片</p><button onClick={clear}>清除篩選</button>
- <button onClick={tips}><Lightbulb/>邀約小技巧</button><button onClick={blocked}><ShieldAlert/>黑名單</button></div>
+ <button onClick={tips}><Lightbulb/>邀約小技巧</button>{blocked&&<button onClick={blocked}><ShieldAlert/>黑名單</button>}</div>
  </>
 }
 
-export function CardDrawer({v,close,open,invite,chat,history,schedule,user,online}){
+export function CardDrawer({v,close,open,invite,chat,history,schedule,user,online,navigateOnAction=false}){
  const modal=useRef(null);
  const {saved,toggle}=useFavorites();
  useEffect(()=>{
   const dialog=modal.current;dialog.showModal();
   return()=>dialog.close()
  },[]);
- const choose=fn=>()=>{close();fn(v)};
+ const choose=fn=>()=>{if(!navigateOnAction)close();fn(v)};
  const self=user?.uid===v.id;
  const status=activity(v);
  return <dialog className="nx-drawer" ref={modal} onCancel={close} onClick={e=>{if(e.target===modal.current)close()}} aria-label={v.name+' 的角色名片'}>

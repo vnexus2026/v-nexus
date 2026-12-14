@@ -1,0 +1,49 @@
+.nb-stack,.nb-box,.nb-form,.nb-form fieldset,.nb-form label,.nb-chat label {display:grid;gap:16px;min-width:0;align-content:start}
+.nb-stack,.nb-box,.nb-modal {overflow-wrap:anywhere}
+.nb-box,.nb-modal {background:var(--panel);color:var(--fg);padding:clamp(16px,2.5vw,28px);border:1px solid var(--edge);border-top:2px solid var(--mint)}
+.nb-box h2,.nb-stack>h2,.nb-modal h2,.nb-box h3 {font:800 20px/1.4 var(--head);display:flex;align-items:center;gap:10px}
+.nb-box p,.nb-stack>p,.nb-form p {white-space:pre-wrap;color:#bec9d9;line-height:1.8}
+.nb-modal {margin:auto;width:min(540px,94vw);max-height:90dvh;overflow:auto}
+.nb-modal::backdrop {background:#05060bd9}
+.nb-form label,.nb-chat label {gap:7px;font-size:14px;color:#c3cbd7;font-weight:600}
+.nb-stack>input,.nb-form :is(input,textarea,select),.nb-chat select,.nx-advanced select {
+  display:block;width:100%;min-width:0;max-width:100%;padding:11px 13px;color:var(--fg);
+  background:var(--ink);border:1px solid #374256;border-radius:3px;font-size:16px;line-height:1.5;font-weight:400
+}
+.nb-form textarea {resize:vertical;min-height:96px}
+.nb-form fieldset {border:0;margin:0;padding:0}
+.nb-form button,.nb-box>.nx-btn {justify-self:start}
+.nb-box .nx-actions {flex-wrap:wrap}
+.nb-warning,.nb-form [role=alert] {color:var(--amber);padding-block:14px}
+.nb-guard {margin-block:32px}
+.nb-split,.nb-chat {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.nb-chat {grid-template-columns:minmax(190px,1fr) minmax(0,3fr)}
+.nb-chat .nb-stack {max-height:55vh;overflow:auto}
+.nb-chat button[aria-pressed=true],.nb-log small {color:var(--mint)}
+.nb-log {display:flex;flex-direction:column;gap:12px;max-height:42dvh;min-height:120px;overflow-y:auto}
+.nb-log li {max-width:85%;padding:10px 16px;align-self:start;background:var(--raised)}
+.nb-log .nb-self {align-self:end;background:#0f3834}
+.nb-notice {display:flex;align-items:center;justify-content:space-between;text-align:left;flex-wrap:wrap}
+.nb-notice time {color:var(--dim)}
+.nb-toast {position:fixed;z-index:1200;bottom:22px;left:50%;transform:translateX(-50%);padding:10px 16px;font-size:14px;background:var(--raised);border:1px solid var(--mint);width:max-content;max-width:90%;pointer-events:none}
+#root button.nb-float {position:fixed;z-index:15;right:18px;bottom:18px;display:grid;place-items:center;padding:12px;clip-path:var(--cut);background:var(--mint);color:var(--ink)}
+.ns-bell button {position:relative}
+.ns-bell b {position:absolute;right:-4px;top:-1px;background:var(--red);font-size:11px;padding:1px 5px;border-radius:10px;color:white}
+.nb-listing {min-width:0;overflow-wrap:anywhere}
+.nb-listing .nx-offer-info p {white-space:pre-wrap;display:block}
+.nb-listing .nx-offer-actions button {min-height:38px}
+.nb-listing .sq-action {flex-wrap:wrap}
+.nb-listing .sq-reveal p {white-space:pre-wrap}
+.nb-listing .sq-copy {min-width:0}
+.nb-listing .sq-reveal .nx-link {margin-top:10px}
+#root button:disabled {opacity:.55;cursor:not-allowed}
+#root .vnexus-app-shell>footer {padding:32px 55px;text-align:center}
+#root .vnexus-view-status_wall .nb-stack {margin-top:22px}
+#root .nx-creator,.nx-drawer,.nx-pagehead,.ns-name {overflow-wrap:anywhere}
+@media(max-width:767px) {
+  .nb-split,.nb-chat {grid-template-columns:minmax(0,1fr)}
+  .nb-chat .nb-stack {max-height:145px;gap:8px}
+  .nb-stack .nx-actions,.nx-pagehead .nx-actions {flex-wrap:wrap}
+  #root button.nb-float {display:none}
+  .nb-toast {bottom:10px;max-width:94%;text-align:center}
+}

@@ -6,3 +6,8 @@ ui-preview/
 .env
 .env.*
 sandbox/public/assets/profiles/
+dist-native-beta/
+dist-full-beta/
+dist-integration/
+*-debug.log
+__pycache__/

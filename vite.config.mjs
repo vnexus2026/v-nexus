@@ -79,14 +79,16 @@ export default defineConfig(({ mode }) => {
   const nativeBeta = ["native-staging","native-emulator"].includes(mode);
   const nativeStage = mode==="native-staging" ? stageTarget(loadEnv(mode,resolve("."),"VITE_VNEXUS_STAGING_")) : null;
   const nativePolicy = nativeStage ? {
+    googlePopup:true,
     connect:"https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com",
     frames:"https://"+nativeStage.config.authDomain+" https://accounts.google.com",
   } : nativeBeta ? {connect:"http://127.0.0.1:9099 http://127.0.0.1:8080 http://localhost:9099 http://localhost:8080",frames:"'none'"} : null;
   return {
     appType: 'spa',
     define: isolated ? { 'import.meta.env.MODE': JSON.stringify('sandbox'), __VN_FULL_BETA__:JSON.stringify(fullBeta), __VN_NATIVE_BETA__:JSON.stringify(nativeBeta) } : {},
+    envPrefix: 'VNEXUS_NOT_EXPOSED_',
     base: './',
-    publicDir: isolated ? 'sandbox/public' : false,
+    publicDir: nativeBeta ? false : isolated ? 'sandbox/public' : false,
     build: {
       outDir: nativeBeta ? 'dist-native-beta' : fullBeta ? 'dist-full-beta' : mode === 'sandbox' ? 'dist-demo' : 'dist',
       emptyOutDir: true,
