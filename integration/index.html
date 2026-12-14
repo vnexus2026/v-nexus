@@ -32,5 +32,19 @@
 <h3>測試名片列表</h3>
 <ul id="card-list"></ul>
 </section>
+<section id="bulletin" hidden aria-labelledby="bulletin-heading">
+<h2 id="bulletin-heading">Staging 測試佈告欄</h2>
+<p id="bulletin-status" role="status" aria-live="polite"></p>
+<form id="bulletin-form">
+<label for="bulletin-title">貼文標題</label>
+<input id="bulletin-title" maxlength="70" required placeholder="例：測試揪團">
+<label for="bulletin-body">貼文內容</label>
+<textarea id="bulletin-body" maxlength="600" rows="4" required placeholder="只使用虛構內容。"></textarea>
+<div class="actions"><button id="bulletin-save" type="submit" disabled>發布測試貼文</button><button id="bulletin-cancel" type="button" hidden>取消編輯</button></div>
+</form>
+<button id="bulletin-refresh" type="button">更新佈告欄</button>
+<h3>目前發布中（最多 15 筆）</h3><ul id="bulletin-list"></ul>
+<h3>我的貼文（含下架，最多 15 筆）</h3><ul id="bulletin-mine"></ul>
+</section>
 </main><script src="./main.js" type="module"></script></body>
 </html>

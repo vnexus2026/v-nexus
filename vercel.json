@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": {"deploymentEnabled": {"dot/v2-firebase-integration": false, "dot/v2-staging-vtuber-card": false}}
+  "git": {"deploymentEnabled": {"dot/v2-firebase-integration": false, "dot/v2-staging-vtuber-card": false, "dot/v2-staging-bulletin": false}}
 }

@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth,
   signInWithEmailAndPassword } from 'firebase/auth';
-import { collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer,
-  getDocsFromServer, getFirestore, limit, query, serverTimestamp, setDoc, terminate } from 'firebase/firestore';
+import { addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDocFromServer,
+  getDocsFromServer, getFirestore, limit, query, serverTimestamp, setDoc, terminate, updateDoc, where } from 'firebase/firestore';
 import { emulatorTarget } from './target.mjs';
 const contexts=[];
 const password='local-demo-only-2026';
@@ -76,6 +76,33 @@ try {
   await denied(()=>deleteDoc(card(a,a.uid)));
   assert.equal((await getDocFromServer(card(a,a.uid))).get('displayName'),'測試星貓改名');
   console.log('PASS: own card create/update; approved peer can read/list; ten expected card denials.');
+  const board='stagingBulletins';
+  const postData=(uid)=>({authorUid:uid,title:'測試貼文',body:'假資料',state:'published',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  const post=await addDoc(collection(a.db,board),postData(a.uid));
+  const bPost=doc(b.db,board,post.id);
+  const publicForB=query(collection(b.db,board),where('state','==','published'),limit(15));
+  assert.equal((await getDocFromServer(bPost)).get('title'),'測試貼文');
+  assert.equal((await getDocsFromServer(publicForB)).size,1);
+  await updateDoc(post,{title:'測試貼文已編輯',updatedAt:serverTimestamp()});
+  assert.equal((await getDocFromServer(bPost)).get('title'),'測試貼文已編輯');
+  await denied(()=>updateDoc(bPost,{title:'其他人不能改',updatedAt:serverTimestamp()}));
+  await denied(()=>updateDoc(bPost,{state:'archived',updatedAt:serverTimestamp()}));
+  await denied(()=>addDoc(collection(b.db,board),postData(a.uid)));
+  await denied(()=>getDocFromServer(doc(anon.db,board,post.id)));
+  await denied(()=>addDoc(collection(outsider.db,board),postData(outsider.uid)));
+  await denied(()=>getDocsFromServer(query(collection(b.db,board),limit(15))));
+  await denied(()=>updateDoc(post,{createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  await denied(()=>updateDoc(post,{state:'archived',title:'下架不能混改內容',updatedAt:serverTimestamp()}));
+  await updateDoc(post,{state:'archived',updatedAt:serverTimestamp()});
+  assert.equal((await getDocFromServer(post)).get('state'),'archived');
+  assert.equal((await getDocsFromServer(query(collection(a.db,board),where('authorUid','==',a.uid),limit(15)))).size,1);
+  assert.equal((await getDocsFromServer(publicForB)).size,0);
+  await denied(()=>getDocFromServer(bPost));
+  await denied(()=>getDocsFromServer(query(collection(b.db,board),where('authorUid','==',a.uid),limit(15))));
+  await denied(()=>updateDoc(post,{state:'published',updatedAt:serverTimestamp()}));
+  await denied(()=>deleteDoc(post));
+  console.log('PASS: create/edit/archive, peer list filters, and twelve expected bulletin denials.');
+
 } finally {
   await Promise.all(contexts.map(async({app,db})=>{await terminate(db);await deleteApp(app);}));
 }
